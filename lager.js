@@ -10,6 +10,7 @@ const Lager = {
   async save(song) { return this.db ? this.tx('songs', 'readwrite', s => s.put(JSON.parse(JSON.stringify(song)))) : this.mem.set(song.id, song); },
   async putFile(key, blob) { return this.db ? this.tx('dateien', 'readwrite', s => s.put(blob, key)) : this.mem.set('f' + key, blob); },
   async file(key) { return this.db ? this.tx('dateien', 'readonly', s => s.get(key)) : this.mem.get('f' + key); },
+  async weg(key) { return this.db ? this.tx('dateien', 'readwrite', s => s.delete(key)) : this.mem.delete('f' + key); },
   async remove(song) { if (!this.db) return this.mem.delete(song.id); await this.tx('songs', 'readwrite', s => s.delete(song.id)); for (const st of song.stems) await this.tx('dateien', 'readwrite', s => s.delete(song.id + '/' + st.id)); },
 };
 

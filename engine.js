@@ -87,19 +87,27 @@ class Mixer {
     this.sr = sr; this.stems = []; this.loop = { a: 0, b: 0, on: false }; this.xfade = Math.round(0.012 * sr); this.rate = 1; this.semis = 0; this.len = 0;
     this.dry = new Reader(this, null); this.voices = mods ? [new Voice(this, mods[0], false), new Voice(this, mods[1], true)] : [];   // ohne Zeitdehnung bleibt das Original
     this.D = Math.ceil(Math.max(128, ...this.voices.map(v => v.outLat)) / 128) * 128;
-    this.playing = false; this.mode = 'dry'; this.wet = 0; this.wait = 0; this.priming = 0; this.env = 0; this.envTo = 0; this.master = 1; this.pos = 0; this.clicks = []; this.t = 0; this.click = { t: 1e9, f: 1000 };
+    this.playing = false; this.mode = 'dry'; this.wet = 0; this.wait = 0; this.priming = 0; this.env = 0; this.envTo = 0; this.master = 1; this.pos = 0; this.clicks = []; this.t = 0; this.click = { t: 1e9, f: 1000, g: 1 }; this.grid = null; this.clickGain = 0;
     this.passed = false; this.passes = 0; this.bL = new Float32Array(128); this.bR = new Float32Array(128); this.after = null; this.limit = 1;
   }
-  setStems(list) { this.stems = list.map(s => ({ ...s, target: (s.target ?? 1) / 32768, peak: 0 })); this.len = Math.max(0, ...this.stems.map(s => s.l.length)); this.playing = false; this.env = this.envTo = 0; this.pos = 0; this.loop = { a: 0, b: 0, on: false }; this.passed = false; this.clicks = []; }
+  setStems(list) { this.stems = list.map(s => ({ ...s, target: (s.target ?? 1) / 32768, peak: 0 })); this.len = Math.max(0, ...this.stems.map(s => s.l.length)); this.playing = false; this.env = this.envTo = 0; this.pos = 0; this.loop = { a: 0, b: 0, on: false }; this.passed = false; this.clicks = []; this.grid = null; }
   setGain(i, g) { if (this.stems[i]) this.stems[i].target = g / 32768; }
   setDrums(i, d) { if (this.stems[i] && this.stems[i].drums !== d) { this.stems[i].drums = d; if (this.playing && this.mode === 'wet') this.seek(this.position()); } }
   get wantWet() { return this.voices.length > 0 && (this.rate !== 1 || this.semis !== 0); }
-  // Abspielen ab der jetzigen Stelle, auf Wunsch mit Einzähler
-  play({ beats = 0, bpm = 0 } = {}) {
+  // Abspielen ab der jetzigen Stelle. vor: Klicks vor dem Start, s = Sekunden bis zum Einsatz
+  play({ vor = [] } = {}) {
     if (this.playing || !this.len) return; if (this.pos >= this.len - 100) this.pos = 0;
     let wait = this.wantWet ? this.D + 256 : 256; this.clicks = [];
-    if (beats && bpm) { const per = 60 / (bpm * this.rate) * this.sr; wait = Math.max(wait, Math.ceil((beats * per + 0.05 * this.sr) / 128) * 128); for (let k = beats; k > 0; k--) this.clicks.push({ at: wait - k * per, hi: k === beats }); }
+    if (vor.length) { wait = Math.max(wait, Math.ceil((Math.max(...vor.map(v => v.s)) + 0.05) * this.sr / 128) * 128); this.clicks = vor.map(v => ({ at: wait - v.s * this.sr, hi: v.hi, g: 1 })).sort((x, y) => x.at - y.at); }
     this.playing = true; this.after = null; this.begin(this.pos, wait);
+  }
+  // Klick durch den Song: Stellen der Schläge in Abtastwerten, hi = die Eins
+  setGrid(b, hi) { this.grid = b && b.length ? { b, hi } : null; }
+  setClick(g) { this.clickGain = g; }
+  klicke(von, bis, ab) { const { b, hi } = this.grid; let l = 0, h = b.length; while (l < h) { const m = (l + h) >> 1; if (b[m] < von) l = m + 1; else h = m; } for (; l < b.length && b[l] < bis; l++) this.clicks.push({ at: this.t + ab + (b[l] - von) / this.rate, hi: hi[l], g: this.clickGain }); }
+  takte(p0, p1, n) {
+    if (!this.grid || !(this.clickGain > 0)) return; const { a, b, on } = this.loop, soll = n * this.rate;
+    if (on && p1 < p0 && p0 <= b) { this.klicke(p0, b, 0); this.klicke(a, p1, (b - p0) / this.rate); } else this.klicke(p0, Math.abs(p1 - p0 - soll) < 4 ? p1 : p0 + soll, 0);
   }
   begin(T, wait) {
     // zwei Blöcke früher anfangen und einblenden, damit ein Schlag genau an der Startstelle voll da ist
@@ -157,15 +165,15 @@ class Mixer {
     }
     const rp = this.mode === 'wet' ? V[0].reader.pos : this.dry.pos;
     if (this.loop.on && this.lastRead > rp + (this.loop.b - this.loop.a) * 0.4) { this.passed = true; this.passes++; } this.lastRead = rp;
-    const now = this.position();
+    const now = this.position(); if (this.envTo) this.takte(before, now, n);
     if (this.env === 0 && this.envTo === 0 && this.after) { const f = this.after; this.after = null; f(); }
     else if (!this.loop.on && now >= this.len && before < this.len + 1e9) { this.playing = false; this.pos = 0; this.ended = true; }
   }
   clickInto(L, R, o, n) {
     const c = this.click, sr = this.sr;
     for (let i = 0; i < n; i++) {
-      if (this.clicks.length && this.t + i >= this.clicks[0].at) { const k = this.clicks.shift(); c.t = 0; c.f = k.hi ? 1760 : 1175; }
-      if (c.t < 0.06) { const v = 0.4 * Math.exp(-c.t * 70) * Math.sin(6.283185 * c.f * c.t); L[o + i] += v; R[o + i] += v; c.t += 1 / sr; }
+      if (this.clicks.length && this.t + i >= this.clicks[0].at) { const k = this.clicks.shift(); c.t = 0; c.f = k.hi ? 1760 : 1175; c.g = k.g; }
+      if (c.t < 0.06) { const v = 0.4 * c.g * Math.exp(-c.t * 70) * Math.sin(6.283185 * c.f * c.t); L[o + i] += v; R[o + i] += v; c.t += 1 / sr; }
     }
   }
 }

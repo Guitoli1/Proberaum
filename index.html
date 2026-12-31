@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Proberaum</title>
-<meta name="claude:search" content="Proben-App für Bands: Jeder öffnet einen Song auf Handy oder Tablet, schaltet sein eigenes Instrument stumm und spielt mit. Tempo und Tonart lassen sich ändern, Stellen als Loop endlos wiederholen, mit Einzähler. Sieht aus wie ein Mischpult mit beschriftetem Klebeband. Auch bekannt als Stem Player, Playalong oder Backing-Track-Player.">
+<meta name="claude:search" content="Proben-App für Bands: Jeder öffnet einen Song auf Handy oder Tablet, schaltet sein eigenes Instrument stumm und spielt mit. Tempo und Tonart lassen sich ändern, Stellen als Loop endlos wiederholen, mit Einzähler und Klick im Takt. Sieht aus wie ein Mischpult mit beschriftetem Klebeband. Auch bekannt als Stem Player, Playalong oder Backing-Track-Player.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15343b">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@
   <header class="kopf"><h1 class="tape gross">Proberaum</h1><p id="ichzeile"></p></header>
   <ol id="songs"></ol>
   <p id="leer" hidden>Hier stehen gleich eure Songs. Lege einen aus einzelnen Spuren an oder öffne ein Songpaket, das dir jemand geschickt hat.</p>
-  <div class="tasten"><button id="neu" class="haupt">Song anlegen</button><button id="oeffnen">Songpaket öffnen</button></div>
+  <div class="tasten"><button id="neu" class="haupt">Song anlegen</button><button id="oeffnen">Songpaket öffnen</button><button id="setliste" hidden>Setliste weitergeben</button></div>
   <div class="unten"><p class="klein" id="hinweis"></p><button id="hilfe">So geht es</button></div>
 </main>
 
@@ -28,7 +28,7 @@
   <header class="songkopf"><button id="zurueck" aria-label="Zurück zur Songliste"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2 class="tape" id="titel"></h2><button id="mehr" aria-label="Song bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button></header>
   <section id="spuren" aria-label="Verlauf"><canvas id="bild"></canvas><div id="schleife" hidden><i class="griff a" aria-hidden="true"></i><i class="griff b" aria-hidden="true"></i></div><div id="zeiger"></div></section>
   <div class="leisten">
-    <div class="zeit"><output id="jetzt">0:00</output><div id="stellen"></div><output id="ende">0:00</output></div>
+    <div class="zeit"><output id="jetzt">0:00<small id="takt"></small></output><div id="stellen"></div><output id="ende">0:00</output></div>
     <div id="loopleiste" hidden role="group" aria-label="Loop genau einstellen">
       <div class="fein"><button id="a-" aria-label="Loop-Anfang früher">−</button><output id="aw"></output><button id="a+" aria-label="Loop-Anfang später">+</button></div>
       <div class="fein"><button id="b-" aria-label="Loop-Ende früher">−</button><output id="bw"></output><button id="b+" aria-label="Loop-Ende später">+</button></div>
@@ -64,7 +64,9 @@
 <input type="file" id="datei" multiple hidden>
 
 <script src="lager.js"></script>
+<script src="vorlauf.js"></script>
 <script src="audio.js"></script>
+<script src="takt.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

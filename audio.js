@@ -8,6 +8,8 @@ const Ton = {
       // spielt auch, wenn der Stummschalter am iPhone an ist
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
       this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+      // Interfaces mit 96 kHz: für die Probe reichen 48 kHz, das spart die Hälfte des Speichers
+      if (this.ctx.sampleRate > 48000) { this.ctx.close(); this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback', sampleRate: 48000 }); }
       this.ready = this.connect();
     }
     if (this.ctx.state !== 'running') this.ctx.resume();
@@ -31,11 +33,18 @@ const Ton = {
   get rate() { return this.ctx?.sampleRate || 48000; },
 
   // Datei lesen und platzsparend ablegen (16 Bit, mono wenn beide Seiten gleich sind)
-  async decode(blob) {
+  async decode(blob, st = {}) {
     const data = await blob.arrayBuffer(); const b = await new Promise((ok, no) => { const p = this.ctx.decodeAudioData(data, ok, no); p?.catch?.(no); });
-    return pack(b.getChannelData(0), b.numberOfChannels > 1 ? b.getChannelData(1) : null);
+    let L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : null;
+    if (st.vor) { const a = musikAb(L, b.sampleRate), e = a + Math.round(st.sek * b.sampleRate); L = L.subarray(a, e); R = R && R.subarray(a, e); }
+    return pack(L, R);
   },
 };
+
+// Spur im Hintergrund als MP3 verkleinern
+let kleinW; function verkleinere(d, sr, fort) {
+  return new Promise((ok, no) => { kleinW ||= new Worker('klein.js'); const w = kleinW; w.onmessage = e => { if (e.data.fertig) ok(e.data.fertig); else if (e.data.fehler) no(Error(e.data.fehler)); else fort?.(e.data.anteil); }; w.onerror = e => { kleinW = null; no(Error(e.message || 'Hintergrundarbeit')); }; w.postMessage({ l: d.l, r: d.r, sr }, [d.l.buffer, ...(d.r ? [d.r.buffer] : [])]); });
+}
 
 function pack(L, R) {
   const n = L.length, l = new Int16Array(n); let same = true; if (R) for (let i = 0; i < n; i += 97) if (Math.abs(L[i] - R[i]) > 2e-5) { same = false; break; }
@@ -48,18 +57,6 @@ function outline(d, bins = 600) {
   const out = new Uint8Array(bins), n = d.l.length, step = n / bins; let top = 1; const v = new Float32Array(bins);
   for (let i = 0; i < bins; i++) { let e = 0, c = 0; for (let k = Math.floor(i * step); k < (i + 1) * step && k < n; k += 7) { e += d.l[k] * d.l[k]; c++; } v[i] = Math.sqrt(e / Math.max(1, c)); top = Math.max(top, v[i]); }
   for (let i = 0; i < bins; i++) out[i] = Math.round(255 * Math.pow(v[i] / top, 0.6)) * (top > 40 ? 1 : 0); return out;
-}
-
-// Tempo schätzen: wie weit liegen die Schläge auseinander
-function findTempo(list, sr) {
-  const hop = Math.round(sr / 200), n = list[0].l.length, from = Math.max(0, Math.floor(n / 2 - sr * 45)), to = Math.min(n, from + sr * 90), m = Math.floor((to - from) / hop); if (m < 2000) return 0;
-  const o = new Float32Array(m); let prev = 0;
-  for (let i = 0; i < m; i++) { let e = 0; for (const d of list) { let last = d.l[from + i * hop]; for (let k = 2; k < hop; k += 2) { const x = d.l[from + i * hop + k]; e += (x - last) * (x - last); last = x; } } const l = Math.log(e + 1e4); o[i] = Math.max(0, l - prev); prev = l; }
-  o[0] = 0; const mean = o.reduce((a, b) => a + b) / m; for (let i = 0; i < m; i++) o[i] -= mean;
-  const ac = lag => { const a = Math.floor(lag), f = lag - a; let s = 0; for (let i = 0; i + a + 1 < m; i++) s += o[i] * (o[i + a] * (1 - f) + o[i + a + 1] * f); return s / (m - a); };
-  let best = 0, bpm = 0; for (let b = 62; b < 185; b += 0.5) { const lag = 12000 / b, s = (ac(lag) + 0.7 * ac(lag * 2) + 0.7 * ac(lag * 4)) * Math.exp(-0.5 * (Math.log2(b / 112) / 0.75) ** 2); if (s > best) { best = s; bpm = b; } }
-  // genauer über 16 Schläge
-  let fine = bpm; best = -1; for (let b = bpm - 1; b <= bpm + 1; b += 0.05) { const s = ac(12000 / b * 16) + ac(12000 / b * 8) + ac(12000 / b * 32); if (s > best) { best = s; fine = b; } } return Math.abs(fine - Math.round(fine)) < 0.35 ? Math.round(fine) : Math.round(fine * 10) / 10;   // meist nach Klick eingespielt, also ganze Zahlen
 }
 
 // Tonart schätzen: welche Töne kommen wie oft vor
