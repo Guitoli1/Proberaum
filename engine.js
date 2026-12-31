@@ -110,7 +110,17 @@ class Mixer {
   pause() { if (!this.playing) return; if (this.wait > 0) { this.playing = false; this.clicks = []; this.wait = 0; return; } this.envTo = 0; this.after = () => { this.pos = this.position(); this.playing = false; }; }
   // springen; während des Spielens kurz aus- und wieder einblenden
   seek(p) { p = Math.max(0, Math.min(this.len, p)); if (!this.playing) { this.pos = p; return; } if (this.wait > 0) { this.pos = p; this.playing = false; this.clicks = []; this.wait = 0; this.play(); return; } this.envTo = 0; this.after = () => this.begin(p, this.wantWet ? this.D + 256 : 256); }
-  setLoop(a, b, on) { this.loop = { a: Math.round(a), b: Math.round(b), on: on && b - a > this.sr * 0.2 }; if (!this.loop.on) this.passed = false; else { const p = this.position(); if (this.playing && (p < a - 0.05 * this.sr || p >= b)) this.seek(a); else if (!this.playing && (p < a || p >= b)) this.pos = a; } }
+  setLoop(a, b, on) {
+    const p = this.position(), alt = this.loop, v0 = this.voices[0], lief = this.playing && this.wait <= 0;
+    // läuft die Zeitdehnung gerade schon wieder am alten Anfang, während noch das Ende zu hören ist?
+    const vor = lief && this.mode === 'wet' && alt.on && this.passed && p - (v0.reader.pos + v0.acc - v0.inLat - v0.outLat * this.rate) > 1;
+    this.loop = { a: Math.round(a), b: Math.round(b), on: on && b - a > this.sr * 0.2 }; const l = this.loop; if (!vor) this.passed = false;
+    if (!l.on) { if (vor) this.seek(p); return; }
+    if (!this.playing) { if (p < l.a || p >= l.b) this.pos = l.a; return; }
+    if (p < l.a - 0.05 * this.sr || p >= l.b) return this.seek(l.a);
+    // die Zeitdehnung liest ein Stück voraus: Ist sie schon hinter dem neuen Ende, hier neu ansetzen, sonst liefe der Song weiter
+    if (lief && ((vor && (l.a !== alt.a || l.b !== alt.b)) || (this.mode !== 'dry' && this.voices.some(v => v.reader.pos >= l.b)))) this.seek(Math.max(p, l.a));
+  }
   setSpeed(rate, semis) { if (this.voices.length) { this.rate = rate; this.semis = semis; } }
   position() { return !this.playing || this.wait > 0 ? this.pos : this.mode === 'wet' ? this.voices[0].heard() : this.dry.pos; }
 

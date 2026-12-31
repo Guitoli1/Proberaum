@@ -36,7 +36,7 @@ sonst können sie ein paar Millisekunden auseinanderliegen.
 | **Tempo** | in Schritten von 5 %, ohne dass sich die Tonhöhe ändert. Tippen auf den Wert stellt das Original ein |
 | **Tonart** | in Halbtönen. Das Schlagzeug bleibt, wie es ist |
 | **Stellen** | Strophe, Refrain, Solo … merken und anspringen. Lange drücken zum Umbenennen oder Löschen |
-| **Schleife** | wiederholt eine Stelle, auf Wunsch jede Runde 2 % schneller bis zum Originaltempo |
+| **Loop** | mit dem Finger über den Verlauf wischen: Die Stelle wiederholt sich endlos. Anfang und Ende lassen sich in Zehntelsekunden einstellen. Über die drei Punkte: ganze Strophe oder Refrain, 4 oder 8 Takte, nach Gehör, oder jede Runde 2 % schneller |
 | **Einzähler** | vier Schläge vor dem Start |
 
 Ein Fußpedal zum Umblättern (Bild auf / Bild ab) springt zwischen den Stellen, die Leertaste startet und stoppt.

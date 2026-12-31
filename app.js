@@ -45,7 +45,7 @@ $('oeffnen').onclick = () => waehle(true, dateien);
 $('hilfe').onclick = () => {
   const ios = /iPhone|iPad|Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, fest = navigator.standalone || matchMedia('(display-mode: standalone)').matches, punkt = (t, x) => el('p', {}, el('b', { textContent: t + ' ' }), x);
   fenster('So geht es', [fest || imRahmen ? null : punkt('Zuerst einrichten.', ios ? 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. So bleiben deine Songs gespeichert und die App läuft ohne Internet.' : 'Im Browser-Menü „App installieren“ wählen. So bleiben deine Songs gespeichert und die App läuft ohne Internet.'),
-    punkt('Songs bekommen.', 'Das Songpaket aus der Nachricht sichern, dann hier „Songpaket öffnen“.'), punkt('Mitspielen.', 'Song antippen, „Ich spiele“ wählen, Start drücken. Dein Instrument ist stumm, die Band spielt weiter.'), punkt('Üben.', 'Mit „Tempo“ langsamer stellen, mit „Schleife“ eine Stelle wiederholen. „Jede Runde etwas schneller“ bringt dich zurück zum Originaltempo.'), punkt('Stellen merken.', 'Beim Refrain auf „+ Stelle“ tippen. Lange drücken ändert oder löscht sie.'), punkt('Nur eine Spur hören.', 'Auf das Klebeband mit dem Namen tippen.'),
+    punkt('Songs bekommen.', 'Das Songpaket aus der Nachricht sichern, dann hier „Songpaket öffnen“.'), punkt('Mitspielen.', 'Song antippen, „Ich spiele“ wählen, Start drücken. Dein Instrument ist stumm, die Band spielt weiter.'), punkt('Üben.', 'Mit „Tempo“ langsamer stellen, eine Stelle als Loop wiederholen, bis sie sitzt.'), punkt('Loop.', 'Oben mit dem Finger über die Stelle wischen, sie wiederholt sich dann endlos. Darunter stellst du Anfang und Ende genau ein. Der Knopf „Loop“ schaltet ein und aus.'), punkt('Stellen merken.', 'Beim Refrain auf „+ Stelle“ tippen. Lange drücken ändert oder löscht sie.'), punkt('Nur eine Spur hören.', 'Auf das Klebeband mit dem Namen tippen.'),
     el('div', { className: 'knoepfe' }, imRahmen ? null : knopf('Anleitung als PDF', () => open('Anleitung.pdf', '_blank')), knopf('Alles klar', zu, 'haupt'))]);
 };
 async function dateien(list) {
@@ -122,22 +122,22 @@ $('k-').onclick = () => halb(-1); $('k+').onclick = () => halb(1); $('kw').oncli
 $('ein').onclick = () => { const v = !merk.get('ein', true); merk.set('ein', v); $('ein').setAttribute('aria-pressed', v); if (v && !S.bpm) { melde('Für den Einzähler fehlt noch das Tempo'); bearbeite(); } };
 function spielen() { if (!S) return; Ton.start(); if (lauf.playing) { Ton.send('pause'); schlaf(); } else { Ton.send('play', { beats: merk.get('ein', true) && S.bpm ? 4 : 0, bpm: S.bpm }); wachbleiben(); } }
 $('play').onclick = spielen; $('anfang').onclick = () => spring(S.set.loop.on ? S.set.loop.a : 0); $('weg').onclick = () => spring(lauf.pos - 5);
-function spring(t) { t = Math.max(0, Math.min(S.dur - .1, t)); Ton.send('seek', t * Ton.rate); lauf.pos = t; zeigPos(); }
+function spring(t) { t = Math.max(0, Math.min(S.dur - .1, t)); const l = S.set.loop; if (l.on && t >= l.b) { l.on = false; schleife(); sichern(); melde('Loop aus'); } Ton.send('seek', t * Ton.rate); lauf.pos = t; zeigPos(); }
 async function wachbleiben() { try { wach = await navigator.wakeLock?.request('screen'); } catch {} } function schlaf() { wach?.release?.().catch(() => {}); wach = null; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lauf.playing) wachbleiben(); });
-addEventListener('keydown', e => { if (!S || $('fenster').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const f = { ' ': spielen, Enter: e.target.tagName === 'BUTTON' ? null : spielen, PageDown: () => naechste(1), PageUp: () => naechste(-1), ArrowRight: () => spring(lauf.pos + 5), ArrowLeft: () => spring(lauf.pos - 5), Home: () => spring(0) }[e.key]; if (f) { e.preventDefault(); f(); } });
+addEventListener('keydown', e => { if (!S || $('fenster').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const f = { ' ': spielen, Enter: e.target.tagName === 'BUTTON' ? null : spielen, PageDown: () => naechste(1), PageUp: () => naechste(-1), ArrowRight: () => spring(lauf.pos + 5), ArrowLeft: () => spring(lauf.pos - 5), Home: () => spring(0), l: () => $('loop').click() }[e.key]; if (f) { e.preventDefault(); f(); } });
 function naechste(d) { const m = [0, ...S.markers.map(x => x.t)].sort((a, b) => a - b), p = lauf.pos; spring(d > 0 ? m.find(t => t > p + .3) ?? p : [...m].reverse().find(t => t < p - 1.5) ?? 0); }
 
 Ton.onreport = r => {
   if (!S) return; const war = lauf.playing; lauf = r; $('play').classList.toggle('laeuft', r.playing); $('play').classList.toggle('zaehlt', r.playing && r.wait > .15 && !!S.bpm && merk.get('ein', true)); $('play').setAttribute('aria-label', r.playing ? 'Anhalten' : 'Abspielen');
   if (r.wait > 0 && S.bpm) $('zahl').textContent = Math.min(4, Math.max(1, 5 - Math.ceil(r.wait / (60 / (S.bpm * S.set.rate)) - .02)));
-  // Schleife: jede Runde etwas schneller, bis zum Originaltempo
+  // Loop: jede Runde etwas schneller, bis zum Originaltempo
   if (r.passes > (S.runden ?? 0) && S.set.steigern && S.set.rate < 1 && r.playing) { S.set.rate = Math.min(1, Math.round((S.set.rate + .02) * 100) / 100); tempo(); sichern(); } S.runden = r.passes;
   if (war && !r.playing) schlaf(); zeigPos();
 };
 function zeigPos() { if (!S) return; const p = Math.max(0, lauf.pos); $('zeiger').style.transform = `translateX(${p / S.dur * $('spuren').clientWidth}px)`; $('jetzt').textContent = zeit(p); let hier = null; for (const m of S.markers) if (m.t <= p + .05) hier = m; if (hier !== S.hier) { S.hier = hier; [...$('stellen').children].forEach(b => b.classList.toggle('hier', b.stelle === hier && !!hier)); } }
 
-// ---------------------------------------------------------------- Verlauf, Schleife, Stellen
+// ---------------------------------------------------------------- Verlauf, Loop, Stellen
 function male() {
   const c = $('bild'), w = c.clientWidth, h = c.clientHeight, d = devicePixelRatio || 1; if (!w || !S) return; c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const n = S.stems.length, z = h / n;
   S.stems.forEach((st, i) => { const b = st.bild || [], aus = S.set.stumm[st.id]; g.fillStyle = farbe(st, S); g.globalAlpha = 1; const m = z * (i + .5); for (let x = 0; x < w; x += 1.5) { const v = (b[Math.floor(x / w * b.length)] || 0) / 255 * (z * .42); g.fillRect(x, m - Math.max(.4, v), 1, Math.max(.8, v * 2)); } });
@@ -145,19 +145,37 @@ function male() {
 }
 addEventListener('resize', () => { if (S) { male(); schleifeBild(); zeigPos(); } });
 const anX = x => { const r = $('spuren').getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)) * S.dur; };
-let zug = null;
-$('spuren').onpointerdown = e => { $('spuren').setPointerCapture(e.pointerId); const g = e.target.closest?.('.griff'); zug = g ? (g.classList.contains('a') ? 'a' : 'b') : 'pos'; if (zug === 'pos') { lauf.pos = anX(e.clientX); zeigPos(); } };
-$('spuren').onpointermove = e => { if (!zug) return; const t = anX(e.clientX), l = S.set.loop; if (zug === 'pos') { lauf.pos = t; $('jetzt').textContent = zeit(t); $('zeiger').style.transform = `translateX(${t / S.dur * $('spuren').clientWidth}px)`; } else { if (zug === 'a') l.a = Math.min(t, l.b - .5); else l.b = Math.max(t, l.a + .5); schleifeBild(); } };
-$('spuren').onpointerup = $('spuren').onpointercancel = () => { if (zug === 'pos') spring(lauf.pos); else if (zug) { schleife(); sichern(); } zug = null; };
-function schleifeBild() { const l = S.set.loop, w = $('spuren').clientWidth; $('schleife').hidden = !(l.b > l.a); $('schleife').classList.toggle('aus', !l.on); $('schleife').style.left = l.a / S.dur * w + 'px'; $('schleife').style.width = (l.b - l.a) / S.dur * w + 'px'; }
-function schleife() { const l = S.set.loop; Ton.send('setLoop', l.a * Ton.rate, l.b * Ton.rate, l.on && l.b > l.a); $('loop').setAttribute('aria-pressed', l.on); schleifeBild(); }
-$('loop').onclick = () => {
-  const l = S.set.loop; if (l.on) { l.on = false; schleife(); sichern(); return melde('Schleife aus'); }
-  const m = S.markers.map(x => x.t), p = lauf.pos, a = [...m].reverse().find(t => t <= p + .05), b = m.find(t => t > p + .05);
-  const setz = (x, y) => { l.a = Math.max(0, x); l.b = Math.min(S.dur, y); l.on = true; schleife(); sichern(); zu(); }, takt = S.bpm ? 240 / S.bpm : 0, von = $('sa'), fertig = l.b > l.a + .4;
-  fenster('Schleife', [el('div', { className: 'liste' }, fertig ? knopf(`Letzte Schleife, ${zeit(l.a)} bis ${zeit(l.b)}`, () => setz(l.a, l.b)) : null, a != null ? knopf(`${S.markers.find(x => x.t === a).name}, ${zeit(a)} bis ${zeit(b ?? S.dur)}`, () => setz(a, b ?? S.dur)) : null, takt ? knopf(`4 Takte ab ${zeit(p)}`, () => setz(p, p + takt * 4)) : knopf(`10 Sekunden ab ${zeit(p)}`, () => setz(p, p + 10)), takt ? knopf(`8 Takte ab ${zeit(p)}`, () => setz(p, p + takt * 8)) : null),
-    knopf(S.set.steigern ? 'Jede Runde etwas schneller: an' : 'Jede Runde etwas schneller: aus', e => { S.set.steigern = !S.set.steigern; e.target.textContent = 'Jede Runde etwas schneller: ' + (S.set.steigern ? 'an' : 'aus'); e.target.classList.toggle('haupt', S.set.steigern); sichern(); }, S.set.steigern ? 'haupt' : ''), el('p', { className: 'klein', textContent: 'Anfang und Ende kannst du danach oben mit den gelben Griffen verschieben. „Etwas schneller“ hebt das Tempo pro Runde um 2 %, bis das Original erreicht ist.' })]);
+// Antippen springt, Wischen markiert einen Loop, die gelben Griffe verschieben Anfang und Ende
+let zug = null, x0 = 0, t0 = 0; const LOOPMIN = .5;
+$('spuren').onpointerdown = e => { $('spuren').setPointerCapture(e.pointerId); const g = e.target.closest?.('.griff'); zug = g ? (g.classList.contains('a') ? 'a' : 'b') : 'pos'; x0 = e.clientX; t0 = anX(e.clientX); };
+$('spuren').onpointermove = e => {
+  if (!zug) return; const t = anX(e.clientX), l = S.set.loop; if (zug === 'pos' && Math.abs(e.clientX - x0) > 12) zug = 'neu'; if (zug === 'pos') return;
+  if (zug === 'a') l.a = Math.max(0, Math.min(t, l.b - LOOPMIN)); else if (zug === 'b') l.b = Math.min(S.dur, Math.max(t, l.a + LOOPMIN)); else { l.a = einrasten(Math.min(t0, t)); l.b = einrasten(Math.max(t0, t)); l.on = true; } schleifeBild();
 };
+$('spuren').onpointerup = $('spuren').onpointercancel = e => { const z = zug; zug = null; if (!z) return; if (z === 'pos') { if (e.type === 'pointerup') spring(t0); return; } const l = S.set.loop; if (z === 'neu') return loopen(l.a, Math.max(l.b, l.a + LOOPMIN)); schleife(); sichern(); };
+// nahe an einer gemerkten Stelle genau dort anfangen und aufhören
+function einrasten(t) { const n = 9 / $('spuren').clientWidth * S.dur, m = [0, S.dur, ...S.markers.map(x => x.t)].find(x => Math.abs(x - t) < n); return m ?? t; }
+const genau = t => { const z = Math.round(t * 10); return Math.floor(z / 600) + ':' + String(Math.floor(z % 600 / 10)).padStart(2, '0') + ',' + z % 10; };
+function schleifeBild() { const l = S.set.loop, w = $('spuren').clientWidth, da = l.b > l.a; $('schleife').hidden = !da; $('schleife').classList.toggle('aus', !l.on); $('schleife').style.left = l.a / S.dur * w + 'px'; $('schleife').style.width = (l.b - l.a) / S.dur * w + 'px'; $('loopleiste').hidden = !da; $('loopleiste').classList.toggle('aus', !l.on); $('aw').textContent = genau(l.a); $('bw').textContent = genau(l.b); $('tipp').hidden = da || merk.get('loop-bekannt', false); }
+function schleife() { const l = S.set.loop; Ton.send('setLoop', l.a * Ton.rate, l.b * Ton.rate, l.on && l.b > l.a); $('loop').setAttribute('aria-pressed', l.on); wartet(null); schleifeBild(); }
+function loopen(a, b) { const l = S.set.loop; l.a = Math.max(0, a); l.b = Math.min(S.dur, Math.max(b, a + LOOPMIN)); l.on = true; merk.set('loop-bekannt', true); schleife(); sichern(); zu(); melde(lauf.playing ? 'Loop läuft' : 'Loop ist gesetzt, jetzt abspielen'); }
+function wartet(t) { S.ab = t; $('loop').classList.toggle('wartet', t != null); $('looptext').textContent = t != null ? 'Ende hier' : 'Loop'; }
+$('loop').onclick = () => {
+  const l = S.set.loop; if (S.ab != null) { const a = S.ab, b = lauf.pos; if (b < a + LOOPMIN) { wartet(null); return melde('Das Ende muss nach dem Anfang liegen'); } return loopen(a, b); }
+  if (l.on) { l.on = false; schleife(); sichern(); return melde('Loop aus'); } if (l.b > l.a) return loopen(l.a, l.b); loopWahl();
+};
+$('loopmehr').onclick = () => loopWahl();
+function loopWahl() {
+  const l = S.set.loop, p = lauf.pos, m = S.markers, takt = S.bpm ? 240 / S.bpm : 0, teil = (x, i) => [x.t, m[i + 1]?.t ?? S.dur];
+  fenster('Welche Stelle wiederholen?', [m.length ? el('div', { className: 'liste' }, m.map((x, i) => { const [a, b] = teil(x, i); return b - a < LOOPMIN ? null : knopf(`${x.name}, ${zeit(a)} bis ${zeit(b)}`, () => loopen(a, b), l.on && Math.abs(l.a - a) < .05 && Math.abs(l.b - b) < .05 ? 'an' : ''); })) : null,
+    el('div', { className: 'liste' }, takt ? knopf(`4 Takte ab ${zeit(p)}`, () => loopen(p, p + takt * 4)) : knopf(`10 Sekunden ab ${zeit(p)}`, () => loopen(p, p + 10)), takt ? knopf(`8 Takte ab ${zeit(p)}`, () => loopen(p, p + takt * 8)) : null, knopf('Nach Gehör: hier ist der Anfang', () => { l.on = false; schleife(); wartet(lauf.pos); zu(); if (!lauf.playing) spielen(); melde('Am Ende der Stelle auf „Ende hier“ tippen'); })),
+    knopf('Jede Runde etwas schneller: ' + (S.set.steigern ? 'an' : 'aus'), e => { S.set.steigern = !S.set.steigern; e.target.textContent = 'Jede Runde etwas schneller: ' + (S.set.steigern ? 'an' : 'aus'); e.target.classList.toggle('haupt', S.set.steigern); sichern(); }, S.set.steigern ? 'haupt' : ''), el('p', { className: 'klein', textContent: 'Am schnellsten geht es, wenn du oben mit dem Finger über die Stelle wischst. „Etwas schneller“ hebt das Tempo pro Runde um 2 %, bis das Original erreicht ist.' }), l.b > l.a ? knopf('Loop entfernen', () => { l.a = l.b = 0; l.on = false; schleife(); sichern(); zu(); }, 'weg') : null]);
+}
+// Anfang und Ende in Zehntelsekunden, gedrückt halten läuft weiter
+for (const [id, k, d] of [['a-', 'a', -.1], ['a+', 'a', .1], ['b-', 'b', -.1], ['b+', 'b', .1]]) {
+  let t; const b = $(id), schritt = () => { const l = S.set.loop, v = Math.round((l[k] + d) * 10) / 10; l[k] = k === 'a' ? Math.max(0, Math.min(v, l.b - LOOPMIN)) : Math.min(S.dur, Math.max(v, l.a + LOOPMIN)); schleifeBild(); }, aus = () => { if (t) { clearTimeout(t); t = null; schleife(); sichern(); } };
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); schritt(); const weiter = () => { schritt(); t = setTimeout(weiter, 70); }; t = setTimeout(weiter, 450); }; b.onpointerup = b.onpointercancel = aus; b.oncontextmenu = e => e.preventDefault(); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); schritt(); schleife(); sichern(); } };
+}
 function stellen() {
   S.markers.sort((a, b) => a.t - b.t); S.hier = null;
   $('stellen').replaceChildren(...S.markers.map(m => { const b = el('button', { textContent: m.name, onclick: () => { if (b.lang) { b.lang = false; return; } spring(m.t); }, stelle: m }); let t; b.onpointerdown = () => { t = setTimeout(() => { b.lang = true; stelleBearbeiten(m); }, 550); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = e => e.preventDefault(); return b; }), el('button', { className: 'plus', textContent: '+ Stelle', onclick: () => stelleBearbeiten(null) })); male();
@@ -165,7 +183,7 @@ function stellen() {
 function stelleBearbeiten(m) {
   const t = m ? m.t : lauf.pos, n = el('input', { value: m?.name || '', placeholder: 'Zum Beispiel Refrain', maxLength: 24 }), ok = name => { name = name.trim(); if (!name) return n.focus(); if (m) m.name = name; else S.markers.push({ t, name }); stellen(); sichern(); zu(); };
   n.onkeydown = e => { if (e.key === 'Enter') ok(n.value); };
-  fenster(m ? 'Stelle bei ' + zeit(t) : 'Neue Stelle bei ' + zeit(t), [el('label', {}, 'Name', n), m ? null : el('div', { className: 'knoepfe' }, ['Intro', 'Strophe', 'Bridge', 'Refrain', 'Solo', 'Schluss'].map(x => knopf(x, () => { const k = S.markers.filter(q => q.name.startsWith(x)).length; ok(k ? x + ' ' + (k + 1) : x); }))), el('div', { className: 'knoepfe' }, m ? knopf('Löschen', () => { S.markers = S.markers.filter(x => x !== m); stellen(); sichern(); zu(); }, 'weg') : knopf('Abbrechen', zu), knopf('Speichern', () => ok(n.value), 'haupt'))]);
+  fenster(m ? 'Stelle bei ' + zeit(t) : 'Neue Stelle bei ' + zeit(t), [el('label', {}, 'Name', n), m ? null : el('div', { className: 'knoepfe' }, ['Intro', 'Strophe', 'Bridge', 'Refrain', 'Solo', 'Schluss'].map(x => knopf(x, () => { const k = S.markers.filter(q => q.name.startsWith(x)).length; ok(k ? x + ' ' + (k + 1) : x); }))), el('div', { className: 'knoepfe' }, m ? knopf('Als Loop', () => { const i = S.markers.indexOf(m); loopen(m.t, S.markers[i + 1]?.t ?? S.dur); }) : null, m ? knopf('Löschen', () => { S.markers = S.markers.filter(x => x !== m); stellen(); sichern(); zu(); }, 'weg') : knopf('Abbrechen', zu), knopf('Speichern', () => ok(n.value), 'haupt'))]);
 }
 function zeigText() { $('blatt').hidden = !S.notes; $('text').textContent = S.notes; document.querySelector('.spalten').classList.toggle('mitblatt', !!S.notes); $('text').style.setProperty('--tg', merk.get('schrift', 18) + 'px'); }
 for (const [id, d] of [['kleiner', -2], ['groesser', 2]]) $(id).onclick = () => { merk.set('schrift', Math.max(13, Math.min(40, merk.get('schrift', 18) + d))); zeigText(); };
