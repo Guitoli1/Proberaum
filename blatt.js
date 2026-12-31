@@ -1,5 +1,5 @@
 // Akkorde und Text: Blatt lesen, Zeiten zuordnen, Akkorde mit der Tonart mitnehmen
-const AKKORD = /^(\(?)([A-Ha-h])(is|es|s(?!us)|#|b|♯|♭)?((?:maj|min|mi|ma|dim|aug|sus|add|7alt|omit|no|dur|moll|m|M|j|°|o|ø|Δ|\+|-|\/\d+|\d|#|b|\(|\)|,)*?)(?:\/([A-Ha-h])(is|es|s|#|b|♯|♭)?)?(\)?[,;]?)$/;
+const AKKORD = /^(\(?)([A-Ha-h])(is|es|s(?!us)|#|b|♯|♭)?((?:maj|min|mi|ma|dim|aug|sus|add|7alt|omit|no|dur|moll|m|M|j|°|o|ø|Δ|\+|-|\/\d+|\d|#|b|\(|\)|,)*?)(?:\/([A-Ha-h])(is|es|s|#|b|♯|♭)?)?(\)?\??[,;]?)$/;
 const HALTEN = /^(%|\/|\.|·|-|–|—)$/, PAUSE = /^(n\.?c\.?|kein|pause|tacet|break|stop|stopp)$/i;
 const TEILNAME = /^(intro|strophe|vers|verse|refrain|chorus|kehrreim|bridge|brücke|solo|outro|ende|ending|schluss|coda|hook|break|riff|zwischenspiel|zwischenteil|interlude|instrumental|vorspiel|nachspiel|pre-?chorus|pre-?refrain|post-?chorus|teil|part|thema|turnaround|gitarrensolo|orgelsolo|basssolo|saxsolo|bläser)\b/i;
 const istAkkord = (w, klein) => { const m = AKKORD.exec(w); return !!m && (klein || /[A-H]/.test(m[2])); };
@@ -77,9 +77,15 @@ function ablauf(B, song) {
     return teil.bloecke.some(b => b.text.length) ? 'verteilt' : 'takte';
   };
   const lauf = passend(B, song.zeiten);
-  if (lauf.length) {
-    art = 'getippt'; const block = n => B.teile.flatMap(t => t.bloecke).find(b => b.text.includes(n) || b.takte.includes(n));
-    lauf.forEach((x, q) => { const e = lauf[q + 1]?.t ?? dur, b = block(x.n), j = b.text.indexOf(x.n); if (j >= 0) zeilen.push({ t: x.t, e, n: x.n }); if (R && b.takte.length) { let f = j >= 0 ? folge(b) : folge({ takte: [x.n] }); if (!f.length) return; if (j > 0) { const v = Math.floor(j * f.length / b.text.length); f = [...f.slice(v), ...f.slice(0, v)]; } let i = naher(x.t); for (let r = 0; r < 100 && i != null; r++) i = laufe(f, i, e); } });
+  const fest = lauf.filter(x => x.a && B.zeilen[x.n].art === 'takte');
+  if (fest.length) {
+    // Blatt von „Akkorde finden“: jede Taktzeile hat ihre eigene Stelle, der Text läuft unabhängig davon
+    art = 'gefunden'; if (R) fest.forEach((x, q) => laufe(folge({ takte: [x.n] }), naher(x.t), fest[q + 1]?.t ?? dur));
+    const text = lauf.filter(x => B.zeilen[x.n].art === 'text'), mit = new Set(text.map(x => x.n)); text.forEach((x, q) => zeilen.push({ t: x.t, e: Math.min(text[q + 1]?.t ?? dur, x.d ? x.t + x.d + 2 : dur), n: x.n, u: x.u }));
+    for (const b of B.teile.flatMap(t => t.bloecke)) { const f = fest.filter(x => b.takte.includes(x.n)), l = b.text.filter(n => !mit.has(n)); if (l.length === b.text.length && f.length) { const q = fest.indexOf(f.at(-1)); verteile(l, f[0].t, fest[q + 1]?.t ?? dur); } }
+  } else if (lauf.length) {
+    art = lauf.some(x => x.a) ? 'gefunden' : 'getippt'; const block = n => B.teile.flatMap(t => t.bloecke).find(b => b.text.includes(n) || b.takte.includes(n));
+    lauf.forEach((x, q) => { const e = lauf[q + 1]?.t ?? dur, b = block(x.n), j = b.text.indexOf(x.n); if (j >= 0) zeilen.push({ t: x.t, e: x.d ? Math.min(e, x.t + x.d + 2) : e, n: x.n, u: x.u }); if (R && b.takte.length) { let f = j >= 0 ? folge(b) : folge({ takte: [x.n] }); if (!f.length) return; if (j > 0) { const v = Math.floor(j * f.length / b.text.length); f = [...f.slice(v), ...f.slice(0, v)]; } let i = naher(x.t); for (let r = 0; r < 100 && i != null; r++) i = laufe(f, i, e); } });
   } else if (B.teile.length) {
     const benannt = B.teile.some(t => t.name), alleTakte = B.teile.every(t => summe(t)); let passt = 0;
     if (benannt && marken.length) {
@@ -94,11 +100,43 @@ function ablauf(B, song) {
   takte.sort((a, b) => a.t - b.t); zeilen.sort((a, b) => a.t - b.t); return { takte, zeilen, art: takte.length || zeilen.length ? art : null };
 }
 // getippte Zeiten hängen an der Zeile. Wird der Text später geändert, sucht sich jede Zeit ihre Zeile wieder.
-function passend(B, lauf) { if (!lauf?.length) return []; const gut = tippbar(B); return lauf.map(x => { let n = gut.find(k => B.zeilen[k].i === x.z && B.zeilen[k].roh === x.s); if (n == null) { const da = gut.filter(k => B.zeilen[k].roh === x.s); n = da.sort((a, b) => Math.abs(B.zeilen[a].i - x.z) - Math.abs(B.zeilen[b].i - x.z))[0]; } return n == null ? null : { t: x.t, n }; }).filter(Boolean).sort((a, b) => a.t - b.t); }
+function passend(B, lauf) { if (!lauf?.length) return []; const gut = B.zeilen.filter(z => z.art === 'takte' || z.art === 'text').map(z => z.n); return lauf.map(x => { let n = gut.find(k => B.zeilen[k].i === x.z && B.zeilen[k].roh === x.s); if (n == null) { const da = gut.filter(k => B.zeilen[k].roh === x.s); n = da.sort((a, b) => Math.abs(B.zeilen[a].i - x.z) - Math.abs(B.zeilen[b].i - x.z))[0]; } return n == null ? null : { ...x, n }; }).filter(Boolean).sort((a, b) => a.t - b.t); }
 // letzter Eintrag, der zur Zeit p schon begonnen hat
 function beiZeit(liste, p) { let l = 0, h = liste.length; while (l < h) { const m = (l + h) >> 1; if (liste[m].t <= p) l = m + 1; else h = m; } const x = liste[l - 1]; return x && p < x.e + .02 ? l - 1 : -1; }
 // Akkord jetzt und der nächste andere, mit der Zeit bis dahin
 function akkordJetzt(takte, p) {
   const q = beiZeit(takte, p); if (q < 0) { const n = takte.find(x => x.t > p); return n ? { jetzt: '', dann: n.klang[0], um: n.t } : null; } const x = takte[q], n = x.klang.length; let k = Math.min(n - 1, Math.floor((p - x.t) / (x.e - x.t) * n + 1e-6)); const jetzt = x.klang[k];
   for (let i = q; i < takte.length && i < q + 64; i++) { const y = takte[i]; if (i > q && y.t > takte[i - 1].e + .1) break; for (k = i === q ? k + 1 : 0; k < y.klang.length; k++) if (y.klang[k] !== jetzt) return { jetzt, dann: y.klang[k], um: y.t + (y.e - y.t) * k / y.klang.length }; } return { jetzt, dann: '', um: 0 };
+}
+
+// ---------------------------------------------------------------- Blatt ändern und bauen
+// Text im Blatt geändert: Zeiten ziehen mit ihren Zeilen um. Gleiche Zeilen finden sich wieder, dazwischen zählt die Reihenfolge.
+function umziehen(alt, neu, zeiten) {
+  if (!zeiten?.length || alt === neu) return zeiten || null; const a = alt.split('\n').map(x => x.trim()), b = neu.split('\n').map(x => x.trim()), n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1)); for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const zu = new Map(); let i = 0, j = 0; const luecke = (i1, j1) => { const p = [], q = []; for (let k = i; k < i1; k++) if (a[k]) p.push(k); for (let k = j; k < j1; k++) if (b[k]) q.push(k); if (p.length === q.length) p.forEach((x, k) => zu.set(x, q[k])); else { const art = x => x.includes('|'); for (const f of [true, false]) { const P = p.filter(x => art(a[x]) === f), Q = q.filter(x => art(b[x]) === f); if (P.length === Q.length) P.forEach((x, k) => zu.set(x, Q[k])); } } };
+  const paare = []; for (let x = 0, y = 0; x < n && y < m;) if (a[x] === b[y]) { paare.push([x++, y++]); } else if (L[x + 1][y] >= L[x][y + 1]) x++; else y++; for (const [x, y] of paare) { luecke(x, y); zu.set(x, y); i = x + 1; j = y + 1; } luecke(n, m);
+  const aus = zeiten.map(z => { const k = zu.get(z.z); return k == null ? null : { ...z, z: k, s: b[k] }; }).filter(Boolean); return aus.length ? aus : null;
+}
+// Reihenfolge, in der gesungen wird. Steht unter einer Überschrift nichts, ist der frühere Teil mit diesem Namen gemeint.
+function gesungen(B) {
+  const teile = [], da = {}; let teil = { name: '', mal: 1, l: [] }; teile.push(teil); for (const z of B.zeilen) { if (z.art === 'kopf') { teil = { name: z.name, mal: z.mal, l: [], n: z.n }; teile.push(teil); } else if (z.art === 'text' && !z.nurAkkorde) teil.l.push(z.n); else if (z.art === 'takte') teil.takte = true; }
+  const aus = []; for (const t of teile) { const g = grundname(t.name); let l = t.l; if (l.length) da[g] ||= l; else if (!t.takte && t.name && da[g]) l = da[g]; for (let r = 0; r < (l.length ? t.mal : 0); r++) aus.push({ name: t.name, l, wieder: l !== t.l || r > 0 }); } return aus;
+}
+/* Aus Takten, Text und Stellen ein Blatt machen.
+   takte: [{ t, w: ['A', 'D'] }] lückenlos, zeilen: [{ t, e, text, kopf?, u? }] nach Zeit, stellen: [{ t, name }] */
+function bauBlatt({ takte, zeilen = [], stellen = [], dur }) {
+  const leer = k => k.w.every(x => x === 'N.C.'), L = [], Z = [], per = takte.length > 1 ? (takte.at(-1).t - takte[0].t) / (takte.length - 1) : 2; let von = 0, bis = takte.length; while (von < bis && leer(takte[von])) von++; while (bis > von && leer(takte[bis - 1])) bis--;
+  const bei = t => { let k = 0; while (k + 1 < takte.length && takte[k + 1].t <= t + 1e-6) k++; return k + Math.min(.999, Math.max(-2, (t - takte[k].t) / per)); }, auf4 = n => n <= 2 ? n : Math.ceil(n / 2) * 2, luft = () => { if (L.length && L.at(-1) !== '') L.push(''); }, kopf = n => { luft(); L.push(n); };
+  const reihe = (a, e) => { for (; a < e; a += 4) { const q = takte.slice(a, Math.min(e, a + 4)), s = q.length === 1 ? '| ' + q[0].w.join(' ') + ' |' : q.map(x => x.w.join(' ')).join(' | '); Z.push({ t: Math.round(q[0].t * 1000) / 1000, z: L.length, s, a: 1 }); L.push(s); } };
+  // reine Taktreihen, gleiche hintereinander zusammengefasst
+  const nackt = s => s.replace(/\?/g, ''), instr = (a, e) => { let k = L.length, n0 = 0; for (; a < e; a += 4) { const z = L.length; reihe(a, Math.min(e, a + 4)); const v = z - 1; if (z > k && e - a >= 4 && nackt(L[z]) === nackt(L[v].replace(/ x\d+$/, ''))) { const mal = +(/ x(\d+)$/.exec(L[v]) || [0, 1])[1] + 1, sauber = L[z].split('?').length < L[v].replace(/ x\d+$/, '').split('?').length ? L[z] : L[v].replace(/ x\d+$/, ''); L.pop(); Z.pop(); L[v] = sauber + ' x' + mal; Z.at(-1).s = L[v]; } n0++; } };
+  const st = stellen.map(m => ({ name: m.name, k: Math.max(0, Math.round(bei(m.t))) })).filter(m => m.k < bis).sort((a, b) => a.k - b.k);
+  // Strecke ohne Text: an den Stellen teilen, sonst sprechende Überschriften
+  const strecke = (a, e, art) => { if (e <= a) return; const s = st.filter(m => m.k >= a && m.k < e && !m.weg); let k = a; if (!s.length || s[0].k > a) { const b = s[0]?.k ?? e; if (b - a >= 2 && art) kopf(art); else luft(); instr(a, b); k = b; } s.forEach((m, i) => { m.weg = true; kopf(m.name); instr(m.k, s[i + 1]?.k ?? e); }); };
+  if (!zeilen.length) { strecke(von, bis, st.length ? 'Intro' : ''); return { notes: L.join('\n').trim(), zeiten: Z }; }
+  // Textzeilen auf Takte legen. Ein kurzer Auftakt gehört zum nächsten Takt, zwei Zeilen im selben Takt teilen ihn sich.
+  const G = []; for (const z of zeilen) { const p = bei(z.t), k = Math.max(von, Math.floor(p) + (p - Math.floor(p) > .55 ? 1 : 0)), v = G.at(-1); if (v && k <= v.a && !z.kopf) v.z.push(z); else G.push({ a: v ? Math.max(k, v.a + 1) : k, z: [z], kopf: z.kopf }); }
+  bis = Math.max(bis, Math.min(takte.length, G.at(-1).a + 1)); if (G[0].a > von) strecke(von, G[0].a, 'Intro');
+  G.forEach((g, i) => { const e = Math.min(bis, G[i + 1]?.a ?? bis), noetig = auf4(Math.max(1, Math.ceil(bei(Math.max(g.z.at(-1).e, g.z[0].t + .1)) - .15) - g.a)), voll = e - g.a - noetig >= 2 ? g.a + noetig : e; const m = st.filter(m => !m.weg && m.k >= g.a - 1 && m.k <= g.a); if (g.kopf) kopf(g.kopf); else if (m.length) kopf(m.at(-1).name); st.forEach(m => { if (m.k < Math.max(voll, g.a + 1)) m.weg = true; }); reihe(g.a, voll); for (const z of g.z) { Z.push({ t: Math.max(0, Math.round((z.t - .12) * 100) / 100), z: L.length, s: z.text, a: 1, d: Math.round((z.e - z.t) * 10) / 10, ...(z.u ? { u: 1 } : {}) }); L.push(z.text); } if (voll < e) { strecke(voll, e, i === G.length - 1 ? 'Schluss' : e - voll >= 4 ? 'Zwischenspiel' : ''); if (i < G.length - 1 && !G[i + 1].kopf) luft(); } });
+  while (L[0] === '') { L.shift(); Z.forEach(z => z.z--); } return { notes: L.join('\n').trimEnd(), zeiten: Z.sort((a, b) => a.t - b.t) };
 }

@@ -45,6 +45,8 @@ sonst können sie ein paar Millisekunden auseinanderliegen.
 | **Loop** | mit dem Finger über den Verlauf wischen: Die Stelle wiederholt sich endlos. Anfang und Ende rasten auf ganze Takte ein. Über die drei Punkte: ganze Strophe oder Refrain, 4 oder 8 Takte, nach Gehör, jede Runde 2 % schneller, oder das Einrasten ausschalten (dann in Zehntelsekunden) |
 | **Klick** | eigener Kanal unten im Pult, läuft durch den ganzen Song mit. Tippen auf den Namen: Eins, Taktart und Tempo richtigstellen |
 | **Akkorde und Text** | laufen beim Spielen mit, der Pfeilknopf macht das Blatt groß. Takte mit senkrechtem Strich trennen (`E7 \| A7 \| H7 \| E7`), Überschriften gehören zur gleichnamigen Stelle. Liedtext einmal mittippen. Tippen auf eine Zeile springt dorthin, bei anderer Tonart ändern sich die Akkorde mit |
+| **Akkorde finden** | hört Gitarren, Tasten und Bass ab und füllt das Blatt Takt für Takt. Unsichere Akkorde bekommen ein Fragezeichen und lassen sich einzeln durchgehen |
+| **Text einfügen** | Liedtext hineinkopieren, die App sucht in der Gesangsspur, wo jede Zeile beginnt. Akkorde und Text werden zu einem Blatt |
 | **Einzähler** | ein Takt vor dem Start, passend zur Stelle im Song |
 
 Ein Fußpedal zum Umblättern (Bild auf / Bild ab) springt zwischen den Stellen, die Leertaste startet und stoppt.
@@ -60,7 +62,10 @@ Reines HTML, CSS und JavaScript ohne Bauschritt. `engine.js` mischt die Spuren i
 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch) (MIT). `takt.js` sucht Tempo, Schläge und die Eins, auch bei
 Aufnahmen ohne Klick. `klein.js` verkleinert Spuren im Hintergrund mit
 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT) und [LAME](https://lame.sourceforge.io) (LGPL).
-`blatt.js` liest Akkorde und Text und ordnet ihnen Zeiten zu. `trennen.js` zerlegt fertige Songs mit
+`blatt.js` liest Akkorde und Text und ordnet ihnen Zeiten zu. `akkorde.js` erkennt Akkorde ohne
+Modell aus Tonvorrat, Bass und Taktraster, `textlage.js` legt bekannten Text an die Gesangsspur, mit dem kleinen Lautnetz `lautnetz.js`
+(55 KB, gelernt mit `docs/lautnetz/` an 30 Songs aus [JamendoLyrics](https://github.com/f90/jamendolyrics)). In der Kreuzprüfung begannen
+96 % der deutschen und 75 % der englischen Zeilen höchstens eine Sekunde neben der richtigen Stelle. `trennen.js` zerlegt fertige Songs mit
 [SCNet](https://github.com/starrytong/SCNet) (MIT, kleine Fassung, 11 MB) in [ONNX Runtime Web](https://onnxruntime.ai) (MIT). Beides liegt in
 `modell/` und wird erst beim ersten Zerlegen geladen. `docs/modell/` enthält die Skripte, mit denen die Modelldatei entstanden ist.
 Vor jeder verkleinerten Spur steht ein kurzes Suchzeichen (`vorlauf.js`), damit alle Spuren nach dem Entpacken genau übereinanderliegen.

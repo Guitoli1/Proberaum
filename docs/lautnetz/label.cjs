@@ -1,0 +1,2 @@
+// Lautgrenzen aus den bekannten Wortzeiten: jedes Wort einzeln an sein Stück legen, dazu Merkmale ausgeben
+const fs=require('fs'),vm=require('vm'),P='/home/claude/proberaum/'; const c=vm.createContext({console,Math}); vm.runInContext(fs.readFileSync(P+'akkorde.js','utf8')+'\n'+fs.readFileSync(P+'textlage.js','utf8')+'\n;Object.assign(globalThis,{laute,spracheVon,tlMerkmale});',c); module.exports=c;
