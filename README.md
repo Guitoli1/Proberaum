@@ -5,6 +5,8 @@ auch langsamer oder in einer anderen Tonart. Läuft im Browser, ohne App Store, 
 
 ![Songliste, Mischpult und Song anlegen](docs/bilder.png)
 
+**App öffnen:** https://guitoli1.github.io/Proberaum/ · **Anleitung für die Band:** [Anleitung.pdf](Anleitung.pdf)
+
 ## Einmal einrichten (jeder in der Band)
 
 1. Adresse der App auf dem Handy öffnen.

@@ -42,6 +42,12 @@ function waehlIch() {
 const TONDATEI = /\.(wav|mp3|m4a|aac|aiff?|caf|flac|ogg|opus|mp4)$/i;
 $('neu').onclick = () => fenster('Song anlegen', [el('p', { textContent: 'Wähle alle Spuren eines Songs auf einmal aus, zum Beispiel Schlagzeug, Bass, Gitarre und Gesang.' }), el('p', { className: 'klein', textContent: 'So kommst du an die Spuren: In Logic „Ablage → Exportieren → Alle Spuren als Audiodateien“, oder einen fertigen Song mit dem Stem Splitter zerlegen. Als MP3 oder AAC bleibt das Paket klein.' }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf('Dateien auswählen', () => { zu(); waehle(true, dateien); }, 'haupt'))]);
 $('oeffnen').onclick = () => waehle(true, dateien);
+$('hilfe').onclick = () => {
+  const ios = /iPhone|iPad|Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, fest = navigator.standalone || matchMedia('(display-mode: standalone)').matches, punkt = (t, x) => el('p', {}, el('b', { textContent: t + ' ' }), x);
+  fenster('So geht es', [fest || imRahmen ? null : punkt('Zuerst einrichten.', ios ? 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. So bleiben deine Songs gespeichert und die App läuft ohne Internet.' : 'Im Browser-Menü „App installieren“ wählen. So bleiben deine Songs gespeichert und die App läuft ohne Internet.'),
+    punkt('Songs bekommen.', 'Das Songpaket aus der Nachricht sichern, dann hier „Songpaket öffnen“.'), punkt('Mitspielen.', 'Song antippen, „Ich spiele“ wählen, Start drücken. Dein Instrument ist stumm, die Band spielt weiter.'), punkt('Üben.', 'Mit „Tempo“ langsamer stellen, mit „Schleife“ eine Stelle wiederholen. „Jede Runde etwas schneller“ bringt dich zurück zum Originaltempo.'), punkt('Stellen merken.', 'Beim Refrain auf „+ Stelle“ tippen. Lange drücken ändert oder löscht sie.'), punkt('Nur eine Spur hören.', 'Auf das Klebeband mit dem Namen tippen.'),
+    el('div', { className: 'knoepfe' }, imRahmen ? null : knopf('Anleitung als PDF', () => open('Anleitung.pdf', '_blank')), knopf('Alles klar', zu, 'haupt'))]);
+};
 async function dateien(list) {
   await Ton.start(); let neu = null, viele = 0;
   try {

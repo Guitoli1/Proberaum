@@ -1,5 +1,5 @@
 // Hält die App auf dem Gerät bereit, damit sie im Proberaum ohne Internet läuft
-const V = 'proberaum-1', TEILE = ['./', 'index.html', 'app.css', 'app.js', 'audio.js', 'lager.js', 'engine.js', 'stretch-wasm.js', 'fonts/marker.woff2', 'fonts/barlow-500.woff2', 'fonts/barlow-700.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const V = 'proberaum-2', TEILE = ['./', 'index.html', 'app.css', 'app.js', 'audio.js', 'lager.js', 'engine.js', 'stretch-wasm.js', 'fonts/marker.woff2', 'fonts/barlow-500.woff2', 'fonts/barlow-700.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'Anleitung.pdf'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(TEILE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('proberaum-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 // erst das Netz (damit Verbesserungen ankommen), nach 2,5 Sekunden oder ohne Netz die gespeicherte Fassung

@@ -33,6 +33,8 @@ svg .voll { fill: currentColor; stroke: none }
 #songs .ordne button:disabled { opacity: .25 }
 .tasten { display: flex; flex-wrap: wrap; gap: 12px } .tasten button { flex: 1 1 200px; min-height: 54px }
 
+.unten { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px } .unten p { margin: 0 } .unten button { flex: none }
+
 #song { height: 100dvh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; padding-top: var(--oben); max-width: 1240px; margin: auto }
 .songkopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 8px 8px 10px } .songkopf .tape { justify-self: center; max-width: 100%; font-size: 1.4rem }
 .songkopf button { background: none; box-shadow: none; padding: 10px }
