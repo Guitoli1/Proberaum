@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Proberaum</title>
+<meta name="claude:search" content="Proben-App für Bands: Jeder öffnet einen Song auf Handy oder Tablet, schaltet sein eigenes Instrument stumm und spielt mit. Tempo und Tonart lassen sich ändern, Stellen in Schleife üben, mit Einzähler. Sieht aus wie ein Mischpult mit beschriftetem Klebeband. Auch bekannt als Stem Player, Playalong oder Backing-Track-Player.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15343b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Proberaum">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<main id="liste">
+  <header class="kopf"><h1 class="tape gross">Proberaum</h1><p id="ichzeile"></p></header>
+  <ol id="songs"></ol>
+  <p id="leer" hidden>Hier stehen gleich eure Songs. Lege einen aus einzelnen Spuren an oder öffne ein Songpaket, das dir jemand geschickt hat.</p>
+  <div class="tasten"><button id="neu" class="haupt">Song anlegen</button><button id="oeffnen">Songpaket öffnen</button></div>
+  <p class="klein" id="hinweis"></p>
+</main>
+
+<main id="song" hidden>
+  <header class="songkopf"><button id="zurueck" aria-label="Zurück zur Songliste"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2 class="tape" id="titel"></h2><button id="mehr" aria-label="Song bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></button></header>
+  <section id="spuren" aria-label="Verlauf"><canvas id="bild"></canvas><div id="schleife" hidden><i class="griff a" aria-hidden="true"></i><i class="griff b" aria-hidden="true"></i></div><div id="zeiger"></div></section>
+  <div class="zeit"><output id="jetzt">0:00</output><div id="stellen"></div><output id="ende">0:00</output></div>
+  <div class="spalten">
+    <section id="pult" aria-label="Spuren">
+      <div class="wahl" id="rolle" role="group" aria-label="Mitspielen oder anhören"><button data-v="mit">Ich spiele</button><button data-v="an">Anhören</button></div>
+      <ul id="kanaele"></ul>
+    </section>
+    <section id="blatt" hidden><div class="blattkopf"><h3>Akkorde und Text</h3><button id="kleiner" aria-label="Schrift kleiner">A−</button><button id="groesser" aria-label="Schrift größer">A+</button></div><pre id="text"></pre></section>
+  </div>
+  <footer id="dock">
+    <div class="reihe">
+      <div class="stell"><span>Tempo</span><button id="t-" aria-label="Langsamer">−</button><button id="tw" class="wert" aria-label="Originaltempo">100 %</button><button id="t+" aria-label="Schneller">+</button></div>
+      <div class="stell"><span>Tonart</span><button id="k-" aria-label="Halbton tiefer">−</button><button id="kw" class="wert" aria-label="Originaltonart">±0</button><button id="k+" aria-label="Halbton höher">+</button></div>
+    </div>
+    <div class="reihe fahren">
+      <button id="ein" class="rund" aria-pressed="false"><b>1 2 3 4</b><small>Einzähler</small></button>
+      <button id="anfang" class="rund" aria-label="Zum Anfang"><svg viewBox="0 0 24 24"><path class="voll" d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button>
+      <button id="play" aria-label="Abspielen"><svg viewBox="0 0 24 24"><path class="voll p" d="M7 4v16l13-8z"/><path class="voll s" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span id="zahl"></span></button>
+      <button id="weg" class="rund" aria-label="Fünf Sekunden zurück"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 5"/></svg><small>5 s</small></button>
+      <button id="loop" class="rund" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h9a4 4 0 0 1 0 10H8a4 4 0 0 1-4-4M10 4 7 7l3 3"/></svg><small>Schleife</small></button>
+    </div>
+  </footer>
+</main>
+
+<dialog id="fenster"></dialog>
+<div id="lade" hidden><div class="tape" id="ladetext"></div><progress id="ladewert" max="1" value="0"></progress></div>
+<div id="melde" role="status"></div>
+<input type="file" id="datei" multiple hidden>
+
+<script src="lager.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

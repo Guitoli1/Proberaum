@@ -1,0 +1,71 @@
+@font-face { font-family: Marker; src: url(fonts/marker.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: Barlow; font-weight: 500; src: url(fonts/barlow-500.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: Barlow; font-weight: 700; src: url(fonts/barlow-700.woff2) format('woff2'); font-display: swap }
+:root { color-scheme: dark; --pult: #15343b; --blech: #1f4750; --kante: #2d5d67; --tief: #0d2429; --tape: #f3e9cd; --stift: #16211f; --hell: #eaf2ef; --leise: #a3bdbc; --rot: #e4573d; --gelb: #f0b429; --oben: env(safe-area-inset-top, 0px); --unten: env(safe-area-inset-bottom, 0px) }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent }
+[hidden] { display: none !important }
+html { height: 100% }
+body { margin: 0; min-height: 100%; background: var(--pult); color: var(--hell); font: 500 17px/1.4 Barlow, 'Helvetica Neue', sans-serif; -webkit-user-select: none; user-select: none; overscroll-behavior: none; touch-action: manipulation }
+button, input, select, textarea { font: inherit; color: inherit }
+button { min-height: 46px; border: 0; border-radius: 6px; background: var(--blech); padding: 8px 16px; cursor: pointer; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 var(--tief) }
+button:active { transform: translateY(1px); box-shadow: inset 0 1px 0 #ffffff1c, 0 1px 0 var(--tief) }
+button.haupt { background: var(--gelb); color: var(--stift); font-weight: 700 }
+button.weg { background: none; box-shadow: none; color: #ff9a85 }
+:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px }
+svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block }
+svg .voll { fill: currentColor; stroke: none }
+.klein { font-size: 15px; color: var(--leise) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+
+/* Klebeband mit Filzstift, wie über den Fadern */
+.tape { display: inline-block; margin: 0; padding: .18em .7em .1em; font: 400 1.15rem/1.25 Marker, 'Comic Sans MS', cursive; color: var(--stift); background: linear-gradient(#fff6 0 1px, transparent 1px 100%), var(--tape); clip-path: polygon(0 8%, 3px 0, 5px 14%, 2px 28%, 6px 42%, 2px 58%, 5px 72%, 1px 88%, 4px 100%, calc(100% - 3px) 100%, calc(100% - 6px) 86%, calc(100% - 1px) 70%, calc(100% - 5px) 54%, calc(100% - 1px) 38%, calc(100% - 5px) 22%, 100% 6%, calc(100% - 2px) 0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tape.gross { font-size: 2.1rem; padding-inline: .8em; transform: rotate(-1.2deg) }
+
+#liste { max-width: 760px; margin: auto; padding: calc(22px + var(--oben)) 16px calc(24px + var(--unten)) }
+.kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 22px }
+.kopf p { margin: 0 } .kopf p button { min-height: 40px; padding: 4px 14px; margin-left: 8px }
+#songs { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px }
+#songs li { display: flex; background: var(--blech); border-radius: 8px; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 var(--tief); overflow: hidden }
+#songs .auf { flex: 1; background: none; box-shadow: none; text-align: left; padding: 13px 14px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; border-radius: 0 }
+#songs .tape { justify-self: start; max-width: 100% }
+#songs .info { color: var(--leise); grid-column: 1; font-size: 16px } #songs .punkte { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 4px } #songs .punkte i { width: 9px; height: 30px; border-radius: 2px }
+#songs .ordne { display: grid; border-left: 1px solid var(--pult) } #songs .ordne button { min-height: 0; height: 100%; padding: 0 13px; background: none; box-shadow: none; color: var(--leise); border-radius: 0 } #songs .ordne svg { width: 20px }
+#songs .ordne button:disabled { opacity: .25 }
+.tasten { display: flex; flex-wrap: wrap; gap: 12px } .tasten button { flex: 1 1 200px; min-height: 54px }
+
+#song { height: 100dvh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; padding-top: var(--oben); max-width: 1240px; margin: auto }
+.songkopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 8px 8px 10px } .songkopf .tape { justify-self: center; max-width: 100%; font-size: 1.4rem }
+.songkopf button { background: none; box-shadow: none; padding: 10px }
+#spuren { position: relative; margin: 0 14px; background: var(--tief); border-radius: 6px; touch-action: none; height: clamp(84px, 15dvh, 150px); overflow: hidden } #bild { width: 100%; height: 100%; display: block }
+#zeiger { position: absolute; inset: 0 auto 0 0; width: 2px; background: #fff; box-shadow: 0 0 0 1px #0008; pointer-events: none }
+#schleife { position: absolute; inset: 0 auto 0 0; background: #f0b42938; border-inline: 3px solid var(--gelb); pointer-events: none } #schleife.aus { filter: grayscale(1); opacity: .55 }
+.griff { position: absolute; top: 0; bottom: 0; width: 44px; pointer-events: auto; cursor: ew-resize } .griff.a { left: -24px } .griff.b { right: -24px } .griff::after { content: ''; position: absolute; bottom: 0; left: 11px; width: 22px; height: 22px; border-radius: 50% 50% 0 0; background: var(--gelb) }
+.zeit { display: flex; align-items: center; gap: 12px; padding: 8px 14px; font-variant-numeric: tabular-nums; font-weight: 700 } #stellen { flex: 1; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px } #stellen::-webkit-scrollbar { display: none }
+#stellen button { flex: none; min-height: 38px; padding: 2px 13px; font-size: 16px; white-space: nowrap } #stellen button.hier { background: var(--tape); color: var(--stift) } #stellen button.plus { color: var(--leise); background: none; box-shadow: inset 0 0 0 1.5px var(--kante) }
+.spalten { overflow-y: auto; padding: 2px 14px 14px; display: grid; gap: 14px; align-content: start; overscroll-behavior: contain }
+.wahl { display: grid; grid-template-columns: 1fr 1fr; background: var(--tief); border-radius: 8px; padding: 4px; gap: 4px; margin-bottom: 10px } .wahl button { background: none; box-shadow: none; color: var(--leise); font-weight: 700; min-height: 48px } .wahl button.an { background: var(--tape); color: var(--stift) }
+#kanaele { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+#kanaele li { display: grid; grid-template-columns: 132px minmax(0, 1fr) 56px; align-items: center; gap: 10px; background: var(--blech); border-radius: 8px; padding: 8px 8px 8px 4px; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 var(--tief) }
+#kanaele .name { background: none; box-shadow: none; padding: 0; min-height: 44px; text-align: left; display: flex; align-items: center } #kanaele .tape { max-width: 100%; font-size: 1.05rem } #kanaele .tape.eng { font-size: .86rem; padding-inline: .6em } #kanaele li.ich .tape { background-color: var(--gelb) }
+.fader { position: relative; height: 44px; touch-action: pan-y; cursor: grab } .fader::before { content: ''; position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; background: var(--tief) } .fader u { position: absolute; left: 0; top: 19px; height: 6px; border-radius: 3px; background: var(--f); opacity: .55; width: 0 }
+.fader i { position: absolute; top: 4px; width: 30px; height: 36px; margin-left: -15px; border-radius: 4px; background: linear-gradient(90deg, #0000 13px, #0009 13px 17px, #0000 17px), linear-gradient(90deg, #fff5, #fff0 30% 70%, #0003), var(--f); box-shadow: 0 3px 5px #0007 }
+#kanaele .stumm { padding: 0; min-height: 46px; background: var(--kante) } #kanaele li.aus .stumm { background: var(--rot); color: #fff } #kanaele li.aus .fader { opacity: .4 } #kanaele .stumm svg { margin: auto } #kanaele li.aus .laut, #kanaele li:not(.aus) .leise { display: none }
+#blatt { background: var(--tape); color: var(--stift); border-radius: 4px; padding: 10px 14px 16px } .blattkopf { display: flex; align-items: center; gap: 8px } .blattkopf h3 { flex: 1; margin: 0; font: 400 1.1rem Marker, cursive } .blattkopf button { background: #0001; box-shadow: none; min-height: 40px; padding: 2px 12px } #text { margin: 8px 0 0; font: 500 var(--tg, 17px)/1.45 Barlow, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text }
+#dock { background: var(--tief); padding: 10px 12px calc(10px + var(--unten)); display: grid; gap: 10px; border-radius: 14px 14px 0 0 }
+.reihe { display: flex; gap: 10px; align-items: center; justify-content: space-between }
+.stell { flex: 1; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 4px; align-items: center; position: relative } .stell span { grid-column: 1 / 4; text-align: center; font-size: 14px; color: var(--leise); line-height: 1 } .stell button { padding: 0; font-size: 22px; font-weight: 700 } .stell .wert { font-size: 18px; background: none; box-shadow: none; white-space: nowrap } .stell .wert.anders { color: var(--gelb) }
+.rund { flex: 1; padding: 4px 2px; min-height: 58px; background: none; box-shadow: none; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--leise) } .rund small { font-size: 13px; line-height: 1 } .rund b { font-size: 14px; line-height: 26px; letter-spacing: .02em; white-space: nowrap } .rund[aria-pressed=true] { color: var(--gelb) }
+#play { flex: none; width: 82px; height: 66px; background: var(--rot); color: #fff; padding: 0; display: grid; place-items: center; border-radius: 10px; font: 400 2rem Marker, cursive } #play svg { width: 38px; height: 38px } #play .s, #play.laeuft .p { display: none } #play.laeuft .s { display: block } #play.zaehlt svg { display: none } #play:not(.zaehlt) span { display: none }
+
+dialog { width: min(560px, 100%); max-width: 100%; max-height: 92dvh; border: 0; padding: 0; margin: auto auto 0; background: var(--blech); color: var(--hell); border-radius: 16px 16px 0 0; overflow-y: auto } dialog::backdrop { background: #06161ab8 } dialog form { padding: 20px 18px calc(20px + var(--unten)); display: grid; gap: 14px } dialog h3 { margin: 0; font-size: 22px; outline: none } dialog p { margin: 0 }
+dialog label { display: grid; gap: 5px; color: var(--leise); font-size: 16px } dialog input, dialog select, dialog textarea { color: var(--hell); background: var(--tief); border: 1.5px solid var(--kante); border-radius: 6px; padding: 10px 12px; font-size: 17px; min-height: 46px; width: 100%; -webkit-user-select: text; user-select: text } dialog textarea { min-height: 140px; resize: vertical } dialog .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end } dialog .bpm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px }
+dialog .knoepfe { display: flex; flex-wrap: wrap; gap: 10px } dialog .knoepfe button { flex: 1 1 130px; background: var(--kante) } dialog .knoepfe .haupt { background: var(--gelb) } dialog .knoepfe .weg { background: none } dialog .liste { display: grid; gap: 8px } dialog .liste > button { text-align: left; background: var(--kante) } dialog .liste > button.an { background: var(--gelb); color: var(--stift); font-weight: 700 } dialog .spur { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px }
+@media (min-width: 700px) { dialog { margin: auto; border-radius: 14px } }
+#lade { position: fixed; inset: 0; background: #0b2126ee; display: grid; place-content: center; gap: 20px; justify-items: center; z-index: 5; padding: 20px } #lade .tape { font-size: 1.4rem; max-width: 86vw } progress { width: min(320px, 76vw); height: 12px; accent-color: var(--gelb) }
+#melde { position: fixed; left: 50%; bottom: calc(190px + var(--unten)); transform: translate(-50%, 20px); background: var(--tape); color: var(--stift); font-weight: 700; padding: 10px 18px; border-radius: 6px; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw; z-index: 9; box-shadow: 0 6px 20px #0008 } #melde.da { opacity: 1; transform: translate(-50%, 0) }
+
+/* Tablet und quer: Noten neben das Pult */
+@media (min-width: 860px) { .spalten.mitblatt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start } #dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; border-radius: 0; margin: 0 14px; border-radius: 14px 14px 0 0 } #kanaele li { grid-template-columns: 170px minmax(0, 1fr) 64px } }
+@media (max-height: 460px) and (min-width: 700px) { .spalten:not(.mitblatt) #kanaele, .spalten.mitblatt #kanaele { grid-template-columns: 1fr 1fr } .spalten.mitblatt { grid-template-columns: 1fr } .wahl button { min-height: 40px } }
+@media (max-height: 460px) { #spuren { height: 64px } .zeit { padding-block: 4px } .songkopf { padding-block: 2px 4px } #dock { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); padding-block: 6px } .rund { min-height: 48px } #play { height: 50px } .stell span { display: none } }
+@media (max-width: 380px) { #kanaele li { grid-template-columns: 112px minmax(0, 1fr) 50px; gap: 8px } #play { width: 70px } #kanaele .tape { font-size: .92rem; padding-inline: .5em } #kanaele .tape.eng { font-size: .76rem } }

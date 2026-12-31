@@ -1,0 +1,192 @@
+// Proberaum: Songs mit Einzelspuren zum Mitspielen
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids.flat()) if (k != null) e.append(k); return e; };
+const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); s.append(p); return s; };
+const zeit = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+const TON = ['C', 'Cis', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
+const tonart = (k, plus = 0) => { if (!k) return ''; const n = TON[(((k.root + plus) % 12) + 12) % 12]; return k.moll ? n[0].toLowerCase() + n.slice(1) + '-Moll' : n + '-Dur'; };
+const merk = { get(k, d) { try { return JSON.parse(localStorage.getItem('pr-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('pr-' + k, JSON.stringify(v)); } catch {} } };
+const imRahmen = window.top !== window;            // Vorschau: dort sind Herunterladen und Teilen gesperrt
+let songs = [], S = null, ich = merk.get('ich', null), lauf = { pos: 0, playing: false, wait: 0 }, wach = null, zuletztPos = 0;
+
+// ---------------------------------------------------------------- Hilfen
+let meldeT; function melde(t) { $('melde').textContent = t; $('melde').classList.add('da'); clearTimeout(meldeT); meldeT = setTimeout(() => $('melde').classList.remove('da'), 3200); }
+function lade(text, wert) { $('lade').hidden = text == null; if (text != null) { $('ladetext').textContent = text; if (wert == null) $('ladewert').removeAttribute('value'); else $('ladewert').value = wert; } }
+const atmen = () => new Promise(r => setTimeout(r, 20));
+function fenster(titel, inhalt, zu) { const d = $('fenster'); d.replaceChildren(el('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); } }, el('h3', { textContent: titel, tabIndex: -1, autofocus: true }), inhalt)); d.onclose = zu || null; if (!d.open) d.showModal(); d.scrollTop = 0; return d; }
+const zu = () => $('fenster').open && $('fenster').close();
+$('fenster').addEventListener('click', e => { if (e.target === $('fenster')) zu(); });
+const knopf = (t, f, c = '') => el('button', { type: 'button', textContent: t, className: c, onclick: f });
+function frage(titel, text, ja, f) { fenster(titel, [el('p', { textContent: text }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf(ja, () => { zu(); f(); }, 'haupt'))]); }
+function waehle(viele, f) { const d = $('datei'); d.value = ''; d.multiple = viele; d.onchange = () => d.files.length && f([...d.files]); d.click(); }
+const farbe = (st, song) => { if (!st) return '#7fc7a4'; if (st.ins !== 'Gitarre') return FARBEN[st.ins] || '#7fc7a4'; return GITARREN[song.stems.filter(x => x.ins === 'Gitarre').indexOf(st) % 3]; };
+const meins = (st, song) => !!ich && (st.name === ich.name || (st.ins === ich.ins && !song.stems.some(x => x.name === ich.name) && song.stems.find(x => x.ins === ich.ins) === st));
+
+// ---------------------------------------------------------------- Songliste
+function zeigListe() {
+  $('song').hidden = true; $('liste').hidden = false; $('leer').hidden = songs.length > 0;
+  $('ichzeile').replaceChildren(ich ? 'Du spielst ' + ich.name : 'Was spielst du?', knopf(ich ? 'Ändern' : 'Auswählen', waehlIch));
+  $('songs').replaceChildren(...songs.map((s, i) => el('li', {},
+    el('button', { className: 'auf', onclick: () => oeffne(s) }, el('span', { className: 'tape', textContent: s.title }), el('span', { className: 'info', textContent: [tonart(s.key, s.set?.semis || 0), s.bpm ? Math.round(s.bpm * (s.set?.rate || 1)) + ' BPM' : '', zeit(s.dur)].filter(Boolean).join(', ') }), el('span', { className: 'punkte', ariaHidden: 'true' }, s.stems.map(st => { const p = el('i'); p.style.background = farbe(st, s); return p; }))),
+    songs.length > 1 ? el('div', { className: 'ordne' }, el('button', { ariaLabel: s.title + ' nach oben', disabled: i === 0, onclick: () => schieb(i, -1) }, icon('M5 15l7-7 7 7')), el('button', { ariaLabel: s.title + ' nach unten', disabled: i === songs.length - 1, onclick: () => schieb(i, 1) }, icon('M5 9l7 7 7-7'))) : null)));
+  $('hinweis').textContent = imRahmen ? 'Vorschau. Zum Proben bitte die eigentliche App auf dem Handy öffnen, dort funktionieren auch Weitergeben und der Betrieb ohne Internet.' : 'Alles bleibt auf diesem Gerät. Die App lädt keine Musik ins Internet.';
+}
+function schieb(i, d) { [songs[i], songs[i + d]] = [songs[i + d], songs[i]]; songs.forEach((s, k) => { s.order = k; if (!s.demo) Lager.save(s); }); merk.set('demo-platz', songs.findIndex(s => s.demo)); zeigListe(); }
+function waehlIch() {
+  const namen = new Map(); for (const s of songs) for (const st of s.stems) if (!['Alles andere', 'Ganzer Mix', 'Klick'].includes(st.ins)) namen.set(st.name, st.ins); for (const n of ['Gesang', 'Gitarre', 'Bass', 'Schlagzeug', 'Keyboard']) if (!namen.has(n)) namen.set(n, n);
+  fenster('Was spielst du?', [el('p', { className: 'klein', textContent: 'Dieses Instrument ist dann in jedem Song stumm, sobald du „Ich spiele“ wählst.' }), el('div', { className: 'liste' }, [...namen].map(([n, ins]) => knopf(n, () => { ich = { name: n, ins }; merk.set('ich', ich); zu(); if (S) { rolle(true); } else zeigListe(); }, ich?.name === n ? 'an' : '')))]);
+}
+
+// ---------------------------------------------------------------- Song anlegen und öffnen
+const TONDATEI = /\.(wav|mp3|m4a|aac|aiff?|caf|flac|ogg|opus|mp4)$/i;
+$('neu').onclick = () => fenster('Song anlegen', [el('p', { textContent: 'Wähle alle Spuren eines Songs auf einmal aus, zum Beispiel Schlagzeug, Bass, Gitarre und Gesang.' }), el('p', { className: 'klein', textContent: 'So kommst du an die Spuren: In Logic „Ablage → Exportieren → Alle Spuren als Audiodateien“, oder einen fertigen Song mit dem Stem Splitter zerlegen. Als MP3 oder AAC bleibt das Paket klein.' }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf('Dateien auswählen', () => { zu(); waehle(true, dateien); }, 'haupt'))]);
+$('oeffnen').onclick = () => waehle(true, dateien);
+async function dateien(list) {
+  await Ton.start(); let neu = null, viele = 0;
+  try {
+    const packs = list.filter(f => /\.zip$/i.test(f.name) || f.type === 'application/zip'), ton = list.filter(f => TONDATEI.test(f.name) || f.type.startsWith('audio/'));
+    for (const p of packs) {
+      lade('Paket wird geöffnet'); const all = await unzip(p), meta = all.filter(e => /(^|\/)song\.json$/.test(e.name));
+      if (meta.length) for (const m of meta) { const dir = m.name.replace(/song\.json$/, ''), info = JSON.parse(await m.blob.text()); neu = await anlegen(info.stems.map(s => ({ ...s, blob: all.find(e => e.name === dir + s.file)?.blob })).filter(s => s.blob), info); viele++; }
+      else { const w = all.filter(e => TONDATEI.test(e.name)); if (!w.length) throw Error('In diesem Paket ist keine Musik.'); const n = readNames(w.map(e => e.name)); neu = await anlegen(w.map((e, i) => ({ ...n.stems[i], file: e.name.replace(/^.*\//, ''), blob: e.blob })), { title: /[a-z]{2}/i.test(n.title) && n.title !== 'Neuer Song' ? n.title : p.name.replace(/\.zip$/i, '') }); viele++; }
+    }
+    if (ton.length) { const n = readNames(ton.map(f => f.name)); neu = await anlegen(ton.map((f, i) => ({ ...n.stems[i], file: f.name, blob: f })), { title: n.title }); viele++; }
+    if (!viele) throw Error('Bitte Tondateien oder ein Songpaket auswählen.');
+    lade(null); if (viele === 1) { zeigListe(); await oeffne(neu); if (!neu.fertig) bearbeite(true); } else { zeigListe(); melde(viele + ' Songs sind da'); }
+  } catch (e) { console.warn(e); lade(null); zeigListe(); fenster('Das hat nicht geklappt', [el('p', { textContent: e.message || String(e) }), el('div', { className: 'knoepfe' }, knopf('Verstanden', zu, 'haupt'))]); }
+}
+const typ = n => ({ mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', aif: 'audio/aiff', aiff: 'audio/aiff', flac: 'audio/flac' })[n.split('.').pop().toLowerCase()] || '';
+async function anlegen(teile, info) {
+  // immer gleiche Reihenfolge: Schlagzeug, Bass, Gitarren …
+  const platz = t => ['Schlagzeug', 'Bass', 'Gitarre', 'Orgel', 'Keyboard', 'Bläser', 'Gesang', 'Chor', 'Alles andere', 'Ganzer Mix', 'Klick'].indexOf(t.ins); if (!info.stems) teile.sort((a, b) => platz(a) - platz(b) || a.name.localeCompare(b.name, 'de'));
+  const song = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: info.title || 'Neuer Song', key: info.key || null, bpm: info.bpm || 0, notes: info.notes || '', markers: info.markers || [], stems: [], dur: 0, order: songs.length, fertig: !!info.stems, set: {} }, roh = [];
+  for (const [i, t] of teile.entries()) {
+    lade(`${song.title}: ${t.name} (${i + 1} von ${teile.length})`, i / teile.length); await atmen(); let d;
+    try { d = await Ton.decode(t.blob); } catch { throw Error(`„${t.file || t.name}“ kann dieses Gerät nicht lesen. Exportiere die Spur als MP3, AAC oder WAV.`); }
+    roh.push(d); song.dur = Math.max(song.dur, d.l.length / Ton.rate); song.stems.push({ id: 's' + i, name: t.name, ins: t.ins, file: t.file, vol: t.vol ?? 1, bild: [...outline(d)] });
+  }
+  if (!info.stems) { lade('Tempo und Tonart suchen'); await atmen(); const di = song.stems.findIndex(s => s.ins === 'Schlagzeug'), ohne = roh.filter((_, i) => !['Schlagzeug', 'Klick'].includes(song.stems[i].ins)); song.bpm = findTempo(di >= 0 ? [roh[di]] : roh, Ton.rate); await atmen(); song.key = ohne.length ? findKey(ohne, Ton.rate) : null; }
+  lade('Wird gespeichert'); for (const [i, t] of teile.entries()) await Lager.putFile(song.id + '/s' + i, new Blob([t.blob], { type: typ(t.file || '') })).catch(() => { throw Error('Der Speicher auf diesem Gerät ist voll.'); });
+  await Lager.save(song); songs.push(song); song.roh = roh; return song;
+}
+
+// ---------------------------------------------------------------- Song spielen
+async function oeffne(song) {
+  await Ton.start(); S = song; const set = song.set ||= {}; set.rate ||= 1; set.semis ||= 0; set.loop ||= { a: 0, b: 0, on: false }; set.stumm ||= {}; set.vol ||= {}; set.mit ??= !!ich;
+  try {
+    let roh = song.roh; delete song.roh;
+    if (!roh) { roh = []; if (song.demo) { lade('Beispiel wird gespielt'); await atmen(); roh = demoStems(Ton.rate).map(d => d[1]); } else for (const [i, st] of song.stems.entries()) { lade(`${st.name} (${i + 1} von ${song.stems.length})`, i / song.stems.length); await atmen(); const f = await Lager.file(song.id + '/' + st.id); if (!f) throw Error('Die Spuren dieses Songs fehlen auf dem Gerät.'); roh.push(await Ton.decode(f)); } }
+    if (song.demo && !song.stems[0].bild) { song.stems.forEach((st, i) => st.bild = [...outline(roh[i])]); song.dur = roh[0].l.length / Ton.rate; }
+    Ton.send('setStems', roh.map((d, i) => ({ l: d.l, r: d.r, drums: ['Schlagzeug', 'Klick'].includes(song.stems[i].ins), target: 0 })));
+  } catch (e) { lade(null); S = null; zeigListe(); return melde(e.message); }
+  lade(null); $('liste').hidden = true; $('song').hidden = false; $('titel').textContent = song.title; $('ende').textContent = zeit(song.dur); lauf = { pos: 0, playing: false, wait: 0 }; zuletztPos = 0;
+  zeigText(); kanaele(); rolleZeigen(); klang(); tempo(); schleife(); stellen(); male(); zeigPos(); $('ein').setAttribute('aria-pressed', merk.get('ein', true));
+}
+$('zurueck').onclick = () => { Ton.send('pause'); if (S) sichern(true); S = null; schlaf(); zeigListe(); };
+let sichT; function sichern(gleich) { const s = S; if (!s) return; if (s.demo) { merk.set('demo', { set: s.set, notes: s.notes, markers: s.markers }); return; } clearTimeout(sichT); const f = () => Lager.save(s).catch(console.warn); if (gleich) f(); else sichT = setTimeout(f, 400); }
+
+function kanaele() {
+  $('kanaele').replaceChildren(...S.stems.map((st, i) => {
+    const li = el('li', { className: meins(st, S) ? 'ich' : '' }), f = el('div', { className: 'fader', tabIndex: 0, role: 'slider', ariaLabel: st.name + ' Lautstärke', ariaValueMin: 0, ariaValueMax: 120 }, el('u'), el('i')); li.style.setProperty('--f', farbe(st, S));
+    const vol = v => { S.set.vol[st.id] = Math.max(0, Math.min(1.2, v)); if (S.set.stumm[st.id] && v > 0) S.set.stumm[st.id] = false; klang(); rolleZeigen(); sichern(); }; let x0 = null, v0;
+    f.onpointerdown = e => { x0 = e.clientX; v0 = S.set.vol[st.id] ?? st.vol ?? 1; f.setPointerCapture(e.pointerId); }; f.onpointermove = e => { if (x0 != null && Math.abs(e.clientX - x0) > 2) vol(v0 + (e.clientX - x0) / (f.clientWidth - 30) * 1.2); }; f.onpointerup = f.onpointercancel = () => { x0 = null; }; f.ondblclick = () => vol(1);
+    f.onkeydown = e => { const d = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); vol((S.set.vol[st.id] ?? 1) + d); } };
+    li.append(el('button', { className: 'name', ariaLabel: st.name + ', mehr', onclick: () => spurMenue(st) }, el('span', { className: 'tape' + (st.name.length > 10 ? ' eng' : ''), textContent: st.name })), f, el('button', { className: 'stumm', ariaLabel: st.name + ' stumm', onclick: () => { S.set.stumm[st.id] = !S.set.stumm[st.id]; if (meins(st, S)) S.set.mit = S.set.stumm[st.id]; klang(); rolleZeigen(); sichern(); } }));
+    li.lastChild.innerHTML = '<svg class="laut" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8.5a5 5 0 0 1 0 7"/></svg><svg class="leise" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>'; return li;
+  }));
+}
+function klang() { S.stems.forEach((st, i) => { const v = S.set.vol[st.id] ?? st.vol ?? 1, aus = !!S.set.stumm[st.id], li = $('kanaele').children[i], w = 'calc(15px + (100% - 30px) * ' + v / 1.2 + ')'; Ton.send('setGain', i, aus ? 0 : v * v); li.classList.toggle('aus', aus); li.children[1].lastChild.style.left = w; li.children[1].firstChild.style.width = w; li.children[1].setAttribute('aria-valuenow', Math.round(v * 100)); li.lastChild.setAttribute('aria-pressed', aus); }); }
+function spurMenue(st) {
+  const nur = S.stems.every(x => x === st || S.set.stumm[x.id]) && !S.set.stumm[st.id];
+  fenster(st.name, el('div', { className: 'liste' }, knopf('Das spiele ich', () => { ich = { name: st.name, ins: st.ins }; merk.set('ich', ich); zu(); rolle(true); }, meins(st, S) ? 'an' : ''), knopf(nur ? 'Wieder alle Spuren' : 'Nur diese Spur anhören', () => { for (const x of S.stems) S.set.stumm[x.id] = !nur && x !== st; S.set.mit = false; klang(); rolleZeigen(); sichern(); zu(); }), knopf('Lautstärke zurücksetzen', () => { delete S.set.vol[st.id]; klang(); sichern(); zu(); })));
+}
+function rolle(mit) { if (mit && !S.stems.some(st => meins(st, S))) return waehlIch(); S.set.mit = mit; for (const st of S.stems) if (meins(st, S)) S.set.stumm[st.id] = mit; else if (S.set.stumm[st.id] && !mit) S.set.stumm[st.id] = false; kanaele(); klang(); rolleZeigen(); sichern(); }
+function rolleZeigen() { const m = S.stems.find(st => meins(st, S)), stumm = m && S.set.stumm[m.id]; if (S.set.mit && m && S.set.stumm[m.id] === undefined) { S.set.stumm[m.id] = true; return rolleZeigen(); } const [a, b] = $('rolle').children; a.textContent = m ? 'Ich spiele ' + m.name : 'Ich spiele mit'; a.classList.toggle('an', !!stumm); b.classList.toggle('an', !stumm); a.setAttribute('aria-pressed', !!stumm); b.setAttribute('aria-pressed', !stumm); }
+$('rolle').onclick = e => { const v = e.target.dataset?.v; if (v) rolle(v === 'mit'); };
+
+// Tempo und Tonart
+function tempo() { const { rate, semis } = S.set; Ton.send('setSpeed', rate, semis); $('tw').textContent = S.bpm ? Math.round(S.bpm * rate) + ' BPM' : Math.round(rate * 100) + ' %'; $('tw').classList.toggle('anders', rate !== 1); $('kw').textContent = S.key ? tonart(S.key, semis) : semis ? (semis > 0 ? '+' : '−') + Math.abs(semis) : 'Original'; $('kw').classList.toggle('anders', semis !== 0); }
+const stufe = d => { if (!Ton.dehnen) return melde('Dieses Gerät kann Tempo und Tonart nicht ändern'); S.set.rate = Math.max(.4, Math.min(1.3, Math.round((S.set.rate + d) * 100) / 100)); tempo(); sichern(); melde('Tempo ' + Math.round(S.set.rate * 100) + ' %'); };
+$('t-').onclick = () => stufe(-.05); $('t+').onclick = () => stufe(.05); $('tw').onclick = () => { S.set.rate = 1; tempo(); sichern(); melde('Originaltempo'); };
+const halb = d => { if (!Ton.dehnen) return melde('Dieses Gerät kann Tempo und Tonart nicht ändern'); S.set.semis = Math.max(-7, Math.min(7, S.set.semis + d)); tempo(); sichern(); const s = S.set.semis; melde(s ? `${Math.abs(s)} ${Math.abs(s) === 1 ? 'Halbton' : 'Halbtöne'} ${s > 0 ? 'höher' : 'tiefer'}` : 'Originaltonart'); };
+$('k-').onclick = () => halb(-1); $('k+').onclick = () => halb(1); $('kw').onclick = () => { S.set.semis = 0; tempo(); sichern(); melde('Originaltonart'); };
+
+// Fahren
+$('ein').onclick = () => { const v = !merk.get('ein', true); merk.set('ein', v); $('ein').setAttribute('aria-pressed', v); if (v && !S.bpm) { melde('Für den Einzähler fehlt noch das Tempo'); bearbeite(); } };
+function spielen() { if (!S) return; Ton.start(); if (lauf.playing) { Ton.send('pause'); schlaf(); } else { Ton.send('play', { beats: merk.get('ein', true) && S.bpm ? 4 : 0, bpm: S.bpm }); wachbleiben(); } }
+$('play').onclick = spielen; $('anfang').onclick = () => spring(S.set.loop.on ? S.set.loop.a : 0); $('weg').onclick = () => spring(lauf.pos - 5);
+function spring(t) { t = Math.max(0, Math.min(S.dur - .1, t)); Ton.send('seek', t * Ton.rate); lauf.pos = t; zeigPos(); }
+async function wachbleiben() { try { wach = await navigator.wakeLock?.request('screen'); } catch {} } function schlaf() { wach?.release?.().catch(() => {}); wach = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && lauf.playing) wachbleiben(); });
+addEventListener('keydown', e => { if (!S || $('fenster').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const f = { ' ': spielen, Enter: e.target.tagName === 'BUTTON' ? null : spielen, PageDown: () => naechste(1), PageUp: () => naechste(-1), ArrowRight: () => spring(lauf.pos + 5), ArrowLeft: () => spring(lauf.pos - 5), Home: () => spring(0) }[e.key]; if (f) { e.preventDefault(); f(); } });
+function naechste(d) { const m = [0, ...S.markers.map(x => x.t)].sort((a, b) => a - b), p = lauf.pos; spring(d > 0 ? m.find(t => t > p + .3) ?? p : [...m].reverse().find(t => t < p - 1.5) ?? 0); }
+
+Ton.onreport = r => {
+  if (!S) return; const war = lauf.playing; lauf = r; $('play').classList.toggle('laeuft', r.playing); $('play').classList.toggle('zaehlt', r.playing && r.wait > .15 && !!S.bpm && merk.get('ein', true)); $('play').setAttribute('aria-label', r.playing ? 'Anhalten' : 'Abspielen');
+  if (r.wait > 0 && S.bpm) $('zahl').textContent = Math.min(4, Math.max(1, 5 - Math.ceil(r.wait / (60 / (S.bpm * S.set.rate)) - .02)));
+  // Schleife: jede Runde etwas schneller, bis zum Originaltempo
+  if (r.passes > (S.runden ?? 0) && S.set.steigern && S.set.rate < 1 && r.playing) { S.set.rate = Math.min(1, Math.round((S.set.rate + .02) * 100) / 100); tempo(); sichern(); } S.runden = r.passes;
+  if (war && !r.playing) schlaf(); zeigPos();
+};
+function zeigPos() { if (!S) return; const p = Math.max(0, lauf.pos); $('zeiger').style.transform = `translateX(${p / S.dur * $('spuren').clientWidth}px)`; $('jetzt').textContent = zeit(p); let hier = null; for (const m of S.markers) if (m.t <= p + .05) hier = m; if (hier !== S.hier) { S.hier = hier; [...$('stellen').children].forEach(b => b.classList.toggle('hier', b.stelle === hier && !!hier)); } }
+
+// ---------------------------------------------------------------- Verlauf, Schleife, Stellen
+function male() {
+  const c = $('bild'), w = c.clientWidth, h = c.clientHeight, d = devicePixelRatio || 1; if (!w || !S) return; c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); const n = S.stems.length, z = h / n;
+  S.stems.forEach((st, i) => { const b = st.bild || [], aus = S.set.stumm[st.id]; g.fillStyle = farbe(st, S); g.globalAlpha = 1; const m = z * (i + .5); for (let x = 0; x < w; x += 1.5) { const v = (b[Math.floor(x / w * b.length)] || 0) / 255 * (z * .42); g.fillRect(x, m - Math.max(.4, v), 1, Math.max(.8, v * 2)); } });
+  g.globalAlpha = .7; g.fillStyle = '#fff'; for (const m of S.markers) g.fillRect(m.t / S.dur * w, 0, 1.5, h);
+}
+addEventListener('resize', () => { if (S) { male(); schleifeBild(); zeigPos(); } });
+const anX = x => { const r = $('spuren').getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)) * S.dur; };
+let zug = null;
+$('spuren').onpointerdown = e => { $('spuren').setPointerCapture(e.pointerId); const g = e.target.closest?.('.griff'); zug = g ? (g.classList.contains('a') ? 'a' : 'b') : 'pos'; if (zug === 'pos') { lauf.pos = anX(e.clientX); zeigPos(); } };
+$('spuren').onpointermove = e => { if (!zug) return; const t = anX(e.clientX), l = S.set.loop; if (zug === 'pos') { lauf.pos = t; $('jetzt').textContent = zeit(t); $('zeiger').style.transform = `translateX(${t / S.dur * $('spuren').clientWidth}px)`; } else { if (zug === 'a') l.a = Math.min(t, l.b - .5); else l.b = Math.max(t, l.a + .5); schleifeBild(); } };
+$('spuren').onpointerup = $('spuren').onpointercancel = () => { if (zug === 'pos') spring(lauf.pos); else if (zug) { schleife(); sichern(); } zug = null; };
+function schleifeBild() { const l = S.set.loop, w = $('spuren').clientWidth; $('schleife').hidden = !(l.b > l.a); $('schleife').classList.toggle('aus', !l.on); $('schleife').style.left = l.a / S.dur * w + 'px'; $('schleife').style.width = (l.b - l.a) / S.dur * w + 'px'; }
+function schleife() { const l = S.set.loop; Ton.send('setLoop', l.a * Ton.rate, l.b * Ton.rate, l.on && l.b > l.a); $('loop').setAttribute('aria-pressed', l.on); schleifeBild(); }
+$('loop').onclick = () => {
+  const l = S.set.loop; if (l.on) { l.on = false; schleife(); sichern(); return melde('Schleife aus'); }
+  const m = S.markers.map(x => x.t), p = lauf.pos, a = [...m].reverse().find(t => t <= p + .05), b = m.find(t => t > p + .05);
+  const setz = (x, y) => { l.a = Math.max(0, x); l.b = Math.min(S.dur, y); l.on = true; schleife(); sichern(); zu(); }, takt = S.bpm ? 240 / S.bpm : 0, von = $('sa'), fertig = l.b > l.a + .4;
+  fenster('Schleife', [el('div', { className: 'liste' }, fertig ? knopf(`Letzte Schleife, ${zeit(l.a)} bis ${zeit(l.b)}`, () => setz(l.a, l.b)) : null, a != null ? knopf(`${S.markers.find(x => x.t === a).name}, ${zeit(a)} bis ${zeit(b ?? S.dur)}`, () => setz(a, b ?? S.dur)) : null, takt ? knopf(`4 Takte ab ${zeit(p)}`, () => setz(p, p + takt * 4)) : knopf(`10 Sekunden ab ${zeit(p)}`, () => setz(p, p + 10)), takt ? knopf(`8 Takte ab ${zeit(p)}`, () => setz(p, p + takt * 8)) : null),
+    knopf(S.set.steigern ? 'Jede Runde etwas schneller: an' : 'Jede Runde etwas schneller: aus', e => { S.set.steigern = !S.set.steigern; e.target.textContent = 'Jede Runde etwas schneller: ' + (S.set.steigern ? 'an' : 'aus'); e.target.classList.toggle('haupt', S.set.steigern); sichern(); }, S.set.steigern ? 'haupt' : ''), el('p', { className: 'klein', textContent: 'Anfang und Ende kannst du danach oben mit den gelben Griffen verschieben. „Etwas schneller“ hebt das Tempo pro Runde um 2 %, bis das Original erreicht ist.' })]);
+};
+function stellen() {
+  S.markers.sort((a, b) => a.t - b.t); S.hier = null;
+  $('stellen').replaceChildren(...S.markers.map(m => { const b = el('button', { textContent: m.name, onclick: () => { if (b.lang) { b.lang = false; return; } spring(m.t); }, stelle: m }); let t; b.onpointerdown = () => { t = setTimeout(() => { b.lang = true; stelleBearbeiten(m); }, 550); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = e => e.preventDefault(); return b; }), el('button', { className: 'plus', textContent: '+ Stelle', onclick: () => stelleBearbeiten(null) })); male();
+}
+function stelleBearbeiten(m) {
+  const t = m ? m.t : lauf.pos, n = el('input', { value: m?.name || '', placeholder: 'Zum Beispiel Refrain', maxLength: 24 }), ok = name => { name = name.trim(); if (!name) return n.focus(); if (m) m.name = name; else S.markers.push({ t, name }); stellen(); sichern(); zu(); };
+  n.onkeydown = e => { if (e.key === 'Enter') ok(n.value); };
+  fenster(m ? 'Stelle bei ' + zeit(t) : 'Neue Stelle bei ' + zeit(t), [el('label', {}, 'Name', n), m ? null : el('div', { className: 'knoepfe' }, ['Intro', 'Strophe', 'Bridge', 'Refrain', 'Solo', 'Schluss'].map(x => knopf(x, () => { const k = S.markers.filter(q => q.name.startsWith(x)).length; ok(k ? x + ' ' + (k + 1) : x); }))), el('div', { className: 'knoepfe' }, m ? knopf('Löschen', () => { S.markers = S.markers.filter(x => x !== m); stellen(); sichern(); zu(); }, 'weg') : knopf('Abbrechen', zu), knopf('Speichern', () => ok(n.value), 'haupt'))]);
+}
+function zeigText() { $('blatt').hidden = !S.notes; $('text').textContent = S.notes; document.querySelector('.spalten').classList.toggle('mitblatt', !!S.notes); $('text').style.setProperty('--tg', merk.get('schrift', 18) + 'px'); }
+for (const [id, d] of [['kleiner', -2], ['groesser', 2]]) $(id).onclick = () => { merk.set('schrift', Math.max(13, Math.min(40, merk.get('schrift', 18) + d))); zeigText(); };
+
+// ---------------------------------------------------------------- Bearbeiten und weitergeben
+$('mehr').onclick = () => bearbeite(false);
+function bearbeite(neu) {
+  const t = el('input', { value: S.title, maxLength: 60 }), b = el('input', { type: 'number', inputMode: 'decimal', min: 40, max: 260, step: .1, value: S.bpm || '' }), k = el('select', {}, el('option', { value: '', textContent: 'unbekannt' }), [false, true].flatMap(moll => TON.map((_, root) => el('option', { value: root + (moll ? 'm' : ''), textContent: tonart({ root, moll }) })))), n = el('textarea', { value: S.notes, placeholder: 'Akkorde, Text oder Absprachen' }); k.value = S.key ? S.key.root + (S.key.moll ? 'm' : '') : '';
+  let tips = []; const tipp = knopf('Tippen', () => { const j = performance.now(); if (tips.length && j - tips.at(-1) > 2000) tips = []; tips.push(j); if (tips.length > 3) b.value = Math.round(60000 * (tips.length - 1) / (j - tips[0]) * 10) / 10; });
+  const sp = S.stems.map(st => { const name = el('input', { value: st.name, maxLength: 24, ariaLabel: 'Name der Spur' }), ins = el('select', { ariaLabel: 'Instrument' }, INSTRUMENTE.map(([x]) => el('option', { value: x, textContent: x }))); ins.value = st.ins; ins.onchange = () => { if (INSTRUMENTE.some(([x]) => x === name.value) || !name.value) name.value = ins.value; }; return { st, name, ins, dom: el('div', { className: 'spur' }, name, ins) }; });
+  const fertig = () => { S.title = t.value.trim() || S.title; S.bpm = Math.max(0, Math.min(260, parseFloat(String(b.value).replace(',', '.')) || 0)); S.key = k.value ? { root: parseInt(k.value), moll: k.value.endsWith('m') } : null; S.notes = n.value.trimEnd(); sp.forEach(({ st, name, ins }, i) => { st.name = name.value.trim() || ins.value; st.ins = ins.value; Ton.send('setDrums', i, ['Schlagzeug', 'Klick'].includes(st.ins)); }); S.fertig = true; $('titel').textContent = S.title; zeigText(); kanaele(); klang(); rolleZeigen(); tempo(); male(); sichern(true); };
+  fenster(neu ? 'Passt das so?' : 'Song bearbeiten', [neu ? el('p', { className: 'klein', textContent: 'Tempo und Tonart sind geschätzt. Hör kurz nach und korrigiere sie, falls nötig.' }) : null, el('label', {}, 'Titel', t), el('div', { className: 'zwei' }, el('label', {}, 'Tempo (BPM)', el('div', { className: 'bpm' }, b, tipp)), el('label', {}, 'Tonart', k)), el('label', {}, 'Spuren', el('div', { className: 'liste' }, sp.map(x => x.dom))), el('label', {}, 'Akkorde und Text', n),
+    el('div', { className: 'knoepfe' }, knopf('Speichern', () => { fertig(); zu(); }, 'haupt'), S.demo || imRahmen ? null : knopf('Weitergeben', () => { fertig(); weitergeben([S]); })), S.demo ? knopf('Beispiel ausblenden', () => { merk.set('demo-weg', true); songs = songs.filter(x => x !== S); zu(); $('zurueck').click(); }, 'weg') : knopf('Song löschen', () => frage('Song löschen?', `„${S.title}“ wird von diesem Gerät entfernt.`, 'Löschen', async () => { const s = S; $('zurueck').click(); clearTimeout(sichT); await Lager.remove(s); songs = songs.filter(x => x !== s); zeigListe(); }), 'weg')]);
+}
+async function weitergeben(liste) {
+  try {
+    const teile = []; for (const s of liste) { const stems = []; for (const st of s.stems) { const f = await Lager.file(s.id + '/' + st.id), end = (st.file || '').match(/\.[a-z0-9]+$/i)?.[0] || '.wav', name = st.name.replace(/[^\wäöüÄÖÜß -]/g, '') + end; stems.push({ name: st.name, ins: st.ins, vol: s.set.vol[st.id] ?? st.vol ?? 1, file: name }); teile.push({ name, blob: f }); } teile.push({ name: 'song.json', blob: new Blob([JSON.stringify({ app: 'Proberaum', title: s.title, key: s.key, bpm: s.bpm, notes: s.notes, markers: s.markers, stems }, null, 1)]) }); }
+    zu(); lade('Paket wird gepackt', 0); const blob = await zip(teile, v => lade('Paket wird gepackt', v)), name = liste[0].title.replace(/[^\wäöüÄÖÜß -]/g, '') + ' - Proberaum.zip', file = new File([blob], name, { type: 'application/zip' }); lade(null);
+    const mb = Math.round(blob.size / 1e6) || 1, laden = () => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); zu(); };
+    fenster('Songpaket ist fertig', [el('p', { textContent: `${name}, ${mb} MB. Schick es an die Band. Dort in der App auf „Songpaket öffnen“ tippen.` }), el('p', { className: 'klein', textContent: 'Bitte nur innerhalb der Band weitergeben, wenn Aufnahmen anderer Künstler darin stecken.' }), el('div', { className: 'knoepfe' }, knopf('Sichern', laden), navigator.canShare?.({ files: [file] }) ? knopf('Teilen', () => navigator.share({ files: [file], title: liste[0].title }).then(zu, e => { if (e.name !== 'AbortError') laden(); }), 'haupt') : null)]);
+  } catch (e) { lade(null); melde('Das Packen hat nicht geklappt: ' + e.message); }
+}
+
+// ---------------------------------------------------------------- Start
+(async () => {
+  await Lager.open(); songs = (await Lager.list().catch(() => [])).sort((a, b) => a.order - b.order);
+  if (!merk.get('demo-weg', false)) { const m = merk.get('demo', {}), d = { id: 'demo', demo: true, fertig: true, title: 'Beispiel: Blues in A', key: { root: 9, moll: false }, bpm: 104, dur: 58, stems: [['Schlagzeug', 'Schlagzeug'], ['Bass', 'Bass'], ['Gitarre', 'Gitarre'], ['Orgel', 'Orgel'], ['Solo-Gitarre', 'Gitarre']].map(([name, ins], i) => ({ id: 's' + i, name, ins, vol: 1 })), markers: m.markers || [{ t: 0, name: 'Strophe' }, { t: 12 * 240 / 104, name: 'Solo' }], notes: m.notes ?? 'A7  |  A7  |  A7  |  A7\nD7  |  D7  |  A7  |  A7\nE7  |  D7  |  A7  |  E7', set: m.set || {} }; const p = merk.get('demo-platz', 0); songs.splice(Math.min(p < 0 ? 0 : p, songs.length), 0, d); }
+  zeigListe();
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !imRahmen) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
