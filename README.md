@@ -3,7 +3,7 @@
 Proben-App für die Band. Jeder öffnet einen Song auf Handy oder Tablet, schaltet sein eigenes Instrument stumm und spielt mit –
 auch langsamer oder in einer anderen Tonart. Läuft im Browser, ohne App Store, und nach dem ersten Öffnen auch ohne Internet.
 
-![Songliste, Mischpult, Klick und Takte](docs/bilder.png)
+![Songliste, Mischpult, Akkorde und Text, Klick und Takte](docs/bilder.png)
 
 **App öffnen:** https://guitoli1.github.io/Proberaum/ · **Anleitung für die Band:** [Anleitung.pdf](Anleitung.pdf)
 
@@ -18,8 +18,10 @@ auch langsamer oder in einer anderen Tonart. Läuft im Browser, ohne App Store, 
 
 1. Einzelspuren besorgen:
    - eigene Aufnahme: in Logic **Ablage → Exportieren → Alle Spuren als Audiodateien**
-   - fertiger Song: in Logic den **Stem Splitter** auf die Region anwenden und die Spuren ebenso exportieren
-2. In der App **Song anlegen**, alle Dateien auf einmal auswählen. Instrumente, Tempo und Tonart erkennt die App selbst.
+   - fertiger Song: **Song anlegen → Fertigen Song zerlegen**. Die App trennt ihn selbst in Schlagzeug, Bass, Gesang und alles andere,
+     auf Wunsch dazu die linke und die rechte Gitarre. Das rechnet das Gerät selbst, der Song verlässt es nicht.
+     Noch feiner trennt der Stem Splitter in Logic, auch Gitarre und Klavier.
+2. In der App **Song anlegen → Einzelspuren auswählen**, alle Dateien auf einmal markieren. Instrumente, Tempo und Tonart erkennt die App selbst.
 3. **Takte prüfen**: Song abspielen und einmal auf die Eins tippen. Danach passen Klick, Einzähler und Loops.
 4. Bei Bedarf Akkorde und Text dazuschreiben, speichern.
 5. **Weitergeben** packt den Song in eine Datei, **Setliste weitergeben** in der Songliste alle Songs zusammen. Die Datei schickst du
@@ -42,6 +44,7 @@ sonst können sie ein paar Millisekunden auseinanderliegen.
 | **Stellen** | Strophe, Refrain, Solo … merken und anspringen. Lange drücken zum Umbenennen oder Löschen |
 | **Loop** | mit dem Finger über den Verlauf wischen: Die Stelle wiederholt sich endlos. Anfang und Ende rasten auf ganze Takte ein. Über die drei Punkte: ganze Strophe oder Refrain, 4 oder 8 Takte, nach Gehör, jede Runde 2 % schneller, oder das Einrasten ausschalten (dann in Zehntelsekunden) |
 | **Klick** | eigener Kanal unten im Pult, läuft durch den ganzen Song mit. Tippen auf den Namen: Eins, Taktart und Tempo richtigstellen |
+| **Akkorde und Text** | laufen beim Spielen mit, der Pfeilknopf macht das Blatt groß. Takte mit senkrechtem Strich trennen (`E7 \| A7 \| H7 \| E7`), Überschriften gehören zur gleichnamigen Stelle. Liedtext einmal mittippen. Tippen auf eine Zeile springt dorthin, bei anderer Tonart ändern sich die Akkorde mit |
 | **Einzähler** | ein Takt vor dem Start, passend zur Stelle im Song |
 
 Ein Fußpedal zum Umblättern (Bild auf / Bild ab) springt zwischen den Stellen, die Leertaste startet und stoppt.
@@ -57,6 +60,9 @@ Reines HTML, CSS und JavaScript ohne Bauschritt. `engine.js` mischt die Spuren i
 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch) (MIT). `takt.js` sucht Tempo, Schläge und die Eins, auch bei
 Aufnahmen ohne Klick. `klein.js` verkleinert Spuren im Hintergrund mit
 [wasm-media-encoders](https://github.com/arseneyr/wasm-media-encoders) (MIT) und [LAME](https://lame.sourceforge.io) (LGPL).
+`blatt.js` liest Akkorde und Text und ordnet ihnen Zeiten zu. `trennen.js` zerlegt fertige Songs mit
+[SCNet](https://github.com/starrytong/SCNet) (MIT, kleine Fassung, 11 MB) in [ONNX Runtime Web](https://onnxruntime.ai) (MIT). Beides liegt in
+`modell/` und wird erst beim ersten Zerlegen geladen. `docs/modell/` enthält die Skripte, mit denen die Modelldatei entstanden ist.
 Vor jeder verkleinerten Spur steht ein kurzes Suchzeichen (`vorlauf.js`), damit alle Spuren nach dem Entpacken genau übereinanderliegen.
  Schriften: Permanent Marker (Apache 2.0), Barlow Semi Condensed (OFL).
 Veröffentlicht über GitHub Pages: *Settings → Pages → Deploy from a branch → main*.

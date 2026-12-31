@@ -8,8 +8,13 @@ const Lager = {
   tx(store, mode, f) { return new Promise((ok, no) => { const t = this.db.transaction(store, mode), r = f(t.objectStore(store)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); },
   async list() { return this.db ? this.tx('songs', 'readonly', s => s.getAll()) : [...this.mem.values()].filter(v => v.id); },
   async save(song) { return this.db ? this.tx('songs', 'readwrite', s => s.put(JSON.parse(JSON.stringify(song)))) : this.mem.set(song.id, song); },
-  async putFile(key, blob) { return this.db ? this.tx('dateien', 'readwrite', s => s.put(blob, key)) : this.mem.set('f' + key, blob); },
-  async file(key) { return this.db ? this.tx('dateien', 'readonly', s => s.get(key)) : this.mem.get('f' + key); },
+  // Im privaten Modus kann Safari keine Dateien ablegen, reine Daten aber schon
+  async putFile(key, blob) {
+    if (!this.db) return this.mem.set('f' + key, blob); const leg = v => this.tx('dateien', 'readwrite', s => s.put(v, key)), voll = e => e?.name === 'QuotaExceededError' ? Error('Der Speicher auf diesem Gerät ist voll. Lösche alte Songs oder schaffe Platz.') : e || Error('Speichern hat nicht geklappt.');
+    if (!this.roh) try { return await leg(blob); } catch (e) { if (e?.name === 'QuotaExceededError') throw voll(e); this.roh = true; }
+    try { return await leg({ b: await blob.arrayBuffer(), t: blob.type }); } catch (e) { throw voll(e); }
+  },
+  async file(key) { const v = await (this.db ? this.tx('dateien', 'readonly', s => s.get(key)) : this.mem.get('f' + key)); return v?.b instanceof ArrayBuffer ? new Blob([v.b], { type: v.t }) : v; },
   async weg(key) { return this.db ? this.tx('dateien', 'readwrite', s => s.delete(key)) : this.mem.delete('f' + key); },
   async remove(song) { if (!this.db) return this.mem.delete(song.id); await this.tx('songs', 'readwrite', s => s.delete(song.id)); for (const st of song.stems) await this.tx('dateien', 'readwrite', s => s.delete(song.id + '/' + st.id)); },
 };
