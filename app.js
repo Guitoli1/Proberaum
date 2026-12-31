@@ -5,7 +5,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); s.append(p); return s; };
 const zeit = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
 const TON = ['C', 'Cis', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
-const tonart = (k, plus = 0) => { if (!k) return ''; const n = TON[(((k.root + plus) % 12) + 12) % 12]; return k.moll ? n[0].toLowerCase() + n.slice(1) + '-Moll' : n + '-Dur'; };
+const tonart = (k, plus = 0) => { if (!k) return ''; const p = (((k.root + plus) % 12) + 12) % 12, n = k.moll && p === 8 ? 'Gis' : !k.moll && p === 1 ? 'Des' : TON[p]; return k.moll ? n[0].toLowerCase() + n.slice(1) + '-Moll' : n + '-Dur'; };
 const merk = { get(k, d) { try { return JSON.parse(localStorage.getItem('pr-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('pr-' + k, JSON.stringify(v)); } catch {} } };
 const imRahmen = window.top !== window;            // Vorschau: dort sind Herunterladen und Teilen gesperrt
 let songs = [], S = null, ich = merk.get('ich', null), lauf = { pos: 0, playing: false, wait: 0 }, wach = null, zuletztPos = 0;
@@ -54,7 +54,7 @@ $('oeffnen').onclick = () => waehle(true, dateien);
 $('hilfe').onclick = () => {
   const ios = /iPhone|iPad|Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, fest = navigator.standalone || matchMedia('(display-mode: standalone)').matches, punkt = (t, x) => el('p', {}, el('b', { textContent: t + ' ' }), x);
   fenster('So geht es', [fest || imRahmen ? null : punkt('Zuerst einrichten.', ios ? 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. So bleiben deine Songs gespeichert und die App läuft ohne Internet.' : 'Im Browser-Menü „App installieren“ wählen. So bleiben deine Songs gespeichert und die App läuft ohne Internet.'),
-    punkt('Songs bekommen.', 'Das Songpaket aus der Nachricht sichern, dann hier „Songpaket öffnen“.'), punkt('Mitspielen.', 'Song antippen, „Ich spiele“ wählen, Start drücken. Dein Instrument ist stumm, die Band spielt weiter.'), punkt('Üben.', 'Mit „Tempo“ langsamer stellen, eine Stelle als Loop wiederholen, bis sie sitzt.'), punkt('Loop.', 'Oben mit dem Finger über die Stelle wischen, sie wiederholt sich dann endlos. Darunter stellst du Anfang und Ende genau ein. Der Knopf „Loop“ schaltet ein und aus.'), punkt('Klick.', 'Der Kanal „Klick“ unten im Pult spielt den Takt mit. Tippe auf seinen Namen, wenn die Eins nicht stimmt.'), punkt('Stellen merken.', 'Beim Refrain auf „+ Stelle“ tippen. Lange drücken ändert oder löscht sie.'), punkt('Nur eine Spur hören.', 'Auf das Klebeband mit dem Namen tippen.'),
+    punkt('Songs bekommen.', 'Das Songpaket aus der Nachricht sichern, dann hier „Songpaket öffnen“.'), punkt('Mitspielen.', 'Song antippen, „Ich spiele“ wählen, Start drücken. Dein Instrument ist stumm, die Band spielt weiter.'), punkt('Üben.', 'Mit „Tempo“ langsamer stellen, eine Stelle als Loop wiederholen, bis sie sitzt.'), punkt('Loop.', 'Oben mit dem Finger über die Stelle wischen, sie wiederholt sich dann endlos. Darunter stellst du Anfang und Ende genau ein. Der Knopf „Loop“ schaltet ein und aus.'), punkt('Klick.', 'Der Kanal „Klick“ unten im Pult spielt den Takt mit. Tippe auf seinen Namen, wenn die Eins nicht stimmt.'), punkt('Akkorde und Text.', 'Das Blatt läuft beim Spielen mit, der Pfeilknopf macht es groß. Tippe auf eine Zeile, und der Song springt dorthin.'), punkt('Stellen merken.', 'Beim Refrain auf „+ Stelle“ tippen. Lange drücken ändert oder löscht sie.'), punkt('Nur eine Spur hören.', 'Auf das Klebeband mit dem Namen tippen.'),
     el('div', { className: 'knoepfe' }, imRahmen ? null : knopf('Anleitung als PDF', () => open('Anleitung.pdf', '_blank')), knopf('Alles klar', zu, 'haupt'))]);
 };
 async function dateien(list) {
@@ -77,7 +77,7 @@ async function anlegen(teile, info) {
   const platz = t => ['Schlagzeug', 'Bass', 'Gitarre', 'Orgel', 'Keyboard', 'Bläser', 'Gesang', 'Chor', 'Alles andere', 'Ganzer Mix', 'Klick'].indexOf(t.ins); if (!info.stems) teile.sort((a, b) => platz(a) - platz(b) || a.name.localeCompare(b.name, 'de'));
   // kommt derselbe Song noch einmal, wird er erneuert: eigene Lautstärken, Loop und Platz in der Liste bleiben
   const da = info.uid && songs.find(s => s.uid === info.uid || s.id === info.uid);
-  const song = { uid: info.uid || undefined, raster: info.raster || null, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: info.title || 'Neuer Song', key: info.key || null, bpm: info.bpm || 0, notes: info.notes || '', markers: info.markers || [], stems: [], dur: 0, order: songs.length, fertig: !!info.stems, set: {} }, roh = [];
+  const song = { uid: info.uid || undefined, raster: info.raster || null, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: info.title || 'Neuer Song', key: info.key || null, bpm: info.bpm || 0, notes: info.notes || '', zeiten: info.zeiten || null, markers: info.markers || [], stems: [], dur: 0, order: songs.length, fertig: !!info.stems, set: {} }, roh = [];
   for (const [i, t] of teile.entries()) {
     lade(`${song.title}: ${t.name} (${i + 1} von ${teile.length})`, i / teile.length); await atmen(); let d;
     try { d = await Ton.decode(t.blob, t); } catch { throw Error(`„${t.file || t.name}“ kann dieses Gerät nicht lesen. Exportiere die Spur als MP3, AAC oder WAV.`); }
@@ -85,7 +85,7 @@ async function anlegen(teile, info) {
   }
   if (!info.stems) { lade('Tempo, Takt und Tonart suchen'); await atmen(); const ohne = roh.filter((_, i) => !['Schlagzeug', 'Klick'].includes(song.stems[i].ins)); song.raster = suchtRaster(song, roh, 0); song.bpm = song.raster ? Math.round(song.raster.bpm * 10) / 10 : 0; await atmen(); song.key = ohne.length ? findKey(ohne, Ton.rate) : null; }
   if (da) {
-    for (const st of da.stems) await Lager.weg(da.id + '/' + st.id); song.id = da.id; song.order = da.order; song.erneuert = true; song.notes ||= da.notes; song.set = { ...da.set };
+    for (const st of da.stems) await Lager.weg(da.id + '/' + st.id); song.id = da.id; song.order = da.order; song.erneuert = true; song.notes ||= da.notes; song.zeiten ||= da.zeiten || null; song.set = { ...da.set };
     song.markers = [...song.markers, ...da.markers.filter(m => !song.markers.some(n => Math.abs(n.t - m.t) < 1))].sort((x, y) => x.t - y.t);
     for (const w of ['vol', 'stumm']) { song.set[w] = {}; for (const st of song.stems) { const o = da.stems.find(x => x.name === st.name); if (o && da.set?.[w]?.[o.id] != null) song.set[w][st.id] = da.set[w][o.id]; } }
   }
@@ -106,8 +106,8 @@ async function oeffne(song) {
   lade(null); $('liste').hidden = true; $('song').hidden = false; $('titel').textContent = song.title; $('ende').textContent = zeit(song.dur); lauf = { pos: 0, playing: false, wait: 0 }; zuletztPos = 0;
   zeigText(); kanaele(); rolleZeigen(); klang(); tempo(); raster(); schleife(); stellen(); male(); zeigPos(); $('ein').setAttribute('aria-pressed', merk.get('ein', true));
 }
-$('zurueck').onclick = () => { Ton.send('pause'); if (S) sichern(true); S = null; schlaf(); zeigListe(); };
-let sichT; function sichern(gleich) { const s = S; if (!s) return; if (s.demo) { merk.set('demo', { set: s.set, notes: s.notes, markers: s.markers, raster: s.raster }); return; } clearTimeout(sichT); const f = () => Lager.save(s).catch(console.warn); if (gleich) f(); else sichT = setTimeout(f, 400); }
+$('zurueck').onclick = () => { tippEnde(true); Ton.send('pause'); if (S) sichern(true); S = null; schlaf(); zeigListe(); };
+let sichT; function sichern(gleich) { const s = S; if (!s) return; if (s.demo) { merk.set('demo', { set: s.set, notes: s.notes, markers: s.markers, raster: s.raster, zeiten: s.zeiten }); return; } clearTimeout(sichT); const f = () => Lager.save(s).catch(console.warn); if (gleich) f(); else sichT = setTimeout(f, 400); }
 
 const LAUT = '<svg class="laut" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8.5a5 5 0 0 1 0 7"/></svg><svg class="leise" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>';
 // ein Kanal im Pult: Name, Regler, Stummschalter
@@ -134,7 +134,8 @@ function rolleZeigen() { const m = S.stems.find(st => meins(st, S)), stumm = m &
 $('rolle').onclick = e => { const v = e.target.dataset?.v; if (v) rolle(v === 'mit'); };
 
 // Tempo und Tonart
-function tempo() { const { rate, semis } = S.set; Ton.send('setSpeed', rate, semis); $('tw').textContent = S.bpm ? Math.round(S.bpm * rate) + ' BPM' : Math.round(rate * 100) + ' %'; $('tw').classList.toggle('anders', rate !== 1); $('kw').textContent = S.key ? tonart(S.key, semis) : semis ? (semis > 0 ? '+' : '−') + Math.abs(semis) : 'Original'; $('kw').classList.toggle('anders', semis !== 0); }
+function tempo() { const { rate, semis } = S.set; Ton.send('setSpeed', rate, semis); $('tw').textContent = S.bpm ? Math.round(S.bpm * rate) + ' BPM' : Math.round(rate * 100) + ' %'; $('tw').classList.toggle('anders', rate !== 1); $('kw').textContent = S.key ? tonart(S.key, semis) : semis ? (semis > 0 ? '+' : '−') + Math.abs(semis) : 'Original'; $('kw').classList.toggle('anders', semis !== 0); if (B && S.notes && blattTon !== semis) { blattTon = semis; zeigText(); } }
+let blattTon = 0;
 const stufe = d => { if (!Ton.dehnen) return melde('Dieses Gerät kann Tempo und Tonart nicht ändern'); S.set.rate = Math.max(.4, Math.min(1.3, Math.round((S.set.rate + d) * 100) / 100)); tempo(); sichern(); melde('Tempo ' + Math.round(S.set.rate * 100) + ' %'); };
 $('t-').onclick = () => stufe(-.05); $('t+').onclick = () => stufe(.05); $('tw').onclick = () => { S.set.rate = 1; tempo(); sichern(); melde('Originaltempo'); };
 const halb = d => { if (!Ton.dehnen) return melde('Dieses Gerät kann Tempo und Tonart nicht ändern'); S.set.semis = Math.max(-7, Math.min(7, S.set.semis + d)); tempo(); sichern(); const s = S.set.semis; melde(s ? `${Math.abs(s)} ${Math.abs(s) === 1 ? 'Halbton' : 'Halbtöne'} ${s > 0 ? 'höher' : 'tiefer'}` : 'Originaltonart'); };
@@ -145,20 +146,20 @@ $('ein').onclick = () => { const v = !merk.get('ein', true); merk.set('ein', v);
 function vorzaehlen() { if (!merk.get('ein', true)) return []; const p = lauf.pos >= S.dur - .1 ? 0 : lauf.pos, { rate } = S.set; if (S.raster) return einzaehler(S.raster, p, rate); if (!S.bpm) return []; const per = 60 / S.bpm / rate; return [4, 3, 2, 1].map(k => ({ s: k * per, hi: k === 4, nr: 5 - k })); }
 function spielen() { if (!S) return; Ton.start(); if (lauf.playing) { Ton.send('pause'); schlaf(); } else { S.vor = vorzaehlen(); Ton.send('play', { vor: S.vor }); wachbleiben(); } }
 $('play').onclick = spielen; $('anfang').onclick = () => spring(S.set.loop.on ? S.set.loop.a : 0); $('weg').onclick = () => spring(lauf.pos - 5);
-function spring(t) { t = Math.max(0, Math.min(S.dur - .1, t)); const l = S.set.loop; if (l.on && t >= l.b) { l.on = false; schleife(); sichern(); melde('Loop aus'); } Ton.send('seek', t * Ton.rate); lauf.pos = t; zeigPos(); }
+function spring(t) { t = Math.max(0, Math.min(S.dur - .1, t)); const l = S.set.loop; if (l.on && t >= l.b) { l.on = false; schleife(); sichern(); melde('Loop aus'); } Ton.send('seek', t * Ton.rate); lauf.pos = t; lauf.zeit = performance.now(); if (mit) { mit.ab = t; mit.n = null; } handBis = 0; zeigPos(); }
 async function wachbleiben() { try { wach = await navigator.wakeLock?.request('screen'); } catch {} } function schlaf() { wach?.release?.().catch(() => {}); wach = null; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lauf.playing) wachbleiben(); });
-addEventListener('keydown', e => { if (!S || $('fenster').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const f = { ' ': spielen, Enter: e.target.tagName === 'BUTTON' ? null : spielen, PageDown: () => naechste(1), PageUp: () => naechste(-1), ArrowRight: () => spring(lauf.pos + 5), ArrowLeft: () => spring(lauf.pos - 5), Home: () => spring(0), l: () => $('loop').click() }[e.key]; if (f) { e.preventDefault(); f(); } });
+addEventListener('keydown', e => { if (!S || $('fenster').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (mit && ['Enter', 'PageDown', 'ArrowDown'].includes(e.key)) { e.preventDefault(); $('tippzeile').onclick(); return; } const f = { ' ': spielen, Enter: e.target.tagName === 'BUTTON' ? null : spielen, PageDown: () => naechste(1), PageUp: () => naechste(-1), ArrowRight: () => spring(lauf.pos + 5), ArrowLeft: () => spring(lauf.pos - 5), Home: () => spring(0), l: () => $('loop').click() }[e.key]; if (f) { e.preventDefault(); f(); } });
 function naechste(d) { const m = [0, ...S.markers.map(x => x.t)].sort((a, b) => a - b), p = lauf.pos; spring(d > 0 ? m.find(t => t > p + .3) ?? p : [...m].reverse().find(t => t < p - 1.5) ?? 0); }
 
 Ton.onreport = r => {
-  if (!S) return; const war = lauf.playing; lauf = r; r.zeit = performance.now(); $('play').classList.toggle('laeuft', r.playing); $('play').classList.toggle('zaehlt', r.playing && r.wait > .15 && !!S.vor?.length); $('play').setAttribute('aria-label', r.playing ? 'Anhalten' : 'Abspielen');
+  if (!S) return; const war = lauf.playing; lauf = r; r.zeit = performance.now(); if (mit && war !== r.playing) setTimeout(tippKnopf); $('play').classList.toggle('laeuft', r.playing); $('play').classList.toggle('zaehlt', r.playing && r.wait > .15 && !!S.vor?.length); $('play').setAttribute('aria-label', r.playing ? 'Anhalten' : 'Abspielen');
   if (r.wait > 0 && S.vor?.length) { let n = S.vor[0].nr; for (const v of S.vor) if (v.s >= r.wait - .06) n = v.nr; $('zahl').textContent = n; }
   // Loop: jede Runde etwas schneller, bis zum Originaltempo
   if (r.passes > (S.runden ?? 0) && S.set.steigern && S.set.rate < 1 && r.playing) { S.set.rate = Math.min(1, Math.round((S.set.rate + .02) * 100) / 100); tempo(); sichern(); } S.runden = r.passes;
   if (war && !r.playing) schlaf(); zeigPos();
 };
-function zeigPos() { if (!S) return; const p = Math.max(0, lauf.pos); $('zeiger').style.transform = `translateX(${p / S.dur * $('spuren').clientWidth}px)`; $('jetzt').firstChild.data = zeit(p); $('takt').textContent = S.raster && !S.raster.hand ? 'Takt ' + Math.max(1, takt(p)) : ''; let hier = null; for (const m of S.markers) if (m.t <= p + .05) hier = m; if (hier !== S.hier) { S.hier = hier; [...$('stellen').children].forEach(b => b.classList.toggle('hier', b.stelle === hier && !!hier)); } }
+function zeigPos() { if (!S) return; const p = Math.max(0, lauf.pos); $('zeiger').style.transform = `translateX(${p / S.dur * $('spuren').clientWidth}px)`; $('jetzt').firstChild.data = zeit(p); $('takt').textContent = S.raster && !S.raster.hand ? 'Takt ' + Math.max(1, takt(p)) : ''; let hier = null; for (const m of S.markers) if (m.t <= p + .05) hier = m; if (hier !== S.hier) { S.hier = hier; [...$('stellen').children].forEach(b => b.classList.toggle('hier', b.stelle === hier && !!hier)); } mitlauf(lauf.playing ? hoere() : p); }
 
 // ---------------------------------------------------------------- Verlauf, Loop, Stellen
 function male() {
@@ -214,7 +215,7 @@ function stelleBearbeiten(m) {
 }
 // ---------------------------------------------------------------- Takte und Klick
 function raster() { const R = S.raster; if (R) { const l = rasterListe(R, S.dur, Ton.rate); Ton.send('setGrid', l.b, l.hi); } else Ton.send('setGrid', null); klang(); }
-function neuesRaster(R) { S.raster = R; if (R) S.bpm = Math.round(R.bpm * 10) / 10; raster(); tempo(); schleifeBild(); male(); zeigPos(); sichern(); }
+function neuesRaster(R) { S.raster = R; laufNeu(); if (R) S.bpm = Math.round(R.bpm * 10) / 10; raster(); tempo(); schleifeBild(); male(); zeigPos(); sichern(); }
 function takteMenue() {
   const R = S.raster; if (!R) return fenster('Klick und Takte', [el('p', { textContent: 'In diesem Song ist kein gleichmäßiger Takt zu finden. Trag das Tempo ein, dann kannst du die Eins selbst antippen.' }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf('Tempo eintragen', () => bearbeite(), 'haupt'))]);
   S.probe = true; klang(); const los = knopf('', () => { spielen(); }), lebt = setInterval(() => { if (!$('fenster').open || !S) return clearInterval(lebt); los.textContent = lauf.playing ? 'Anhalten' : 'Song abspielen'; const n = $('schlaege'); if (n && lauf.playing && !(lauf.wait > 0)) { const q = Math.floor(schlagIndex(S.raster, hoere()) + .02), k = imTakt(S.raster, q); [...n.children].forEach((x, i) => x.classList.toggle('an', i === k)); } }, 40);
@@ -226,17 +227,75 @@ function takteMenue() {
     el('p', { className: 'klein', textContent: R.schlaege ? 'Dieser Song ist ohne Klick eingespielt. Das Raster folgt der Band.' : R.hand ? 'Der Takt ließ sich nicht selbst finden. Er läuft im eingetragenen Tempo.' : `Der Song läuft gleichmäßig mit ${String(Math.round(R.bpm * 100) / 100).replace('.', ',')} BPM.` }), el('div', { className: 'knoepfe' }, knopf('Fertig', zu, 'haupt'))], () => { clearInterval(lebt); if (S) { S.probe = false; klang(); } }); punkte();
 }
 
-function zeigText() { $('blatt').hidden = !S.notes; $('text').textContent = S.notes; document.querySelector('.spalten').classList.toggle('mitblatt', !!S.notes); $('text').style.setProperty('--tg', merk.get('schrift', 18) + 'px'); }
+// ---------------------------------------------------------------- Akkorde und Text laufen mit
+let B = null, A = null, hierT = -1, hierZ = -1, bandAlt = '', handBis = 0, mit = null, versetze = x => x; const wenigerBewegung = matchMedia('(prefers-reduced-motion: reduce)');
+function zeigText() {
+  const da = !!S.notes; $('blatt').hidden = !da; $('blattneu').hidden = da; document.querySelector('.spalten').classList.toggle('mitblatt', da); $('text').style.setProperty('--tg', merk.get('schrift', 18) + 'px');
+  B = zerlege(S.notes, S.markers); const art = schreibweise(B.akkorde, S.key), semis = S.set.semis || 0; versetze = a => versetzt(a, semis, art, S.key);
+  $('text').replaceChildren(...B.zeilen.map(z => { const d = z.dom = blattzeile(z); if (z.art === 'takte' || z.art === 'text') d.onclick = e => mit ? tippe(z.n) : zurZeile(z.n, z.zdom ? z.zdom.findIndex(c => c.contains(e.target)) : -1); return d; })); grossZeigen(); laufNeu();
+}
+function blattzeile(z) {
+  if (z.art === 'leer') return el('div', { className: 'leer' }); if (z.art === 'kopf') return el('h4', { textContent: z.name });
+  if (z.art === 'takte') { z.zdom = z.zellen.map(w => el('span', { className: 'takt' }, w.map(x => el('b', { textContent: istAkkord(x, true) ? versetze(x) : x })))); const d = el('div', { className: 'z takte' }, z.zdom, z.mal > 1 ? el('span', { className: 'mal', textContent: '× ' + z.mal }) : null); d.style.setProperty('--n', Math.min(4, z.zellen.length)); return d; }
+  // jedes Wort bleibt mit seinen Akkorden zusammen, umbrochen wird nur dazwischen
+  const hat = z.seg.some(s => s[0]), d = el('div', { className: 'z text' + (hat ? ' mitakk' : '') }); let wort = null; const neu = () => { wort = el('span', { className: 'wort' }); d.append(wort); }; neu();
+  for (const [akk, txt] of z.seg) { const st = txt.match(/\s*\S+\s*|\s+/g) || ['']; st.forEach((t, i) => { if (i || (wort.childNodes.length && /\s$/.test(wort.textContent))) neu(); wort.append(!i && akk ? el('span', { className: 'seg' }, el('b', { textContent: istAkkord(akk, true) ? versetze(akk) : akk }), el('span', { textContent: t || '\u00a0' })) : hat ? el('span', { className: 'seg', textContent: t }) : t); }); }
+  return d;
+}
+// Zeiten neu ausrechnen: nach Änderungen an Text, Stellen oder Taktraster
+function laufNeu() {
+  if (!S || !B) return; A = S.notes && !(mit && !S.zeiten?.length) ? ablauf(B, S) : { takte: [], zeilen: [], art: null }; hierT = hierZ = -1; bandAlt = ''; for (const z of B.zeilen) { z.dom?.classList.remove('hier', 'dran'); z.zdom?.forEach(c => c.classList.remove('hier')); }
+  $('akkord').hidden = !A.takte.length; document.querySelector('.blattkopf h3').hidden = !!A.takte.length; $('mitlaufen').hidden = !!mit || !!A.art || !tippbar(B).length; mitlauf(lauf.pos);
+}
+function mitlauf(p) {
+  if (!A || !S?.notes) return; const t = beiZeit(A.takte, p + .03), z = beiZeit(A.zeilen, p + .1); let neu = null;
+  if (t !== hierT) { const x = A.takte[hierT], y = A.takte[t]; if (x) { B.zeilen[x.n].zdom[x.k].classList.remove('hier'); B.zeilen[x.n].dom.classList.remove('hier'); } if (y) { B.zeilen[y.n].zdom[y.k].classList.add('hier'); B.zeilen[y.n].dom.classList.add('hier'); if (!x || x.n !== y.n || hierT > t) neu = B.zeilen[y.n].dom; } hierT = t; }
+  if (z !== hierZ) { const x = A.zeilen[hierZ], y = A.zeilen[z]; if (x) B.zeilen[x.n].dom.classList.remove('hier'); if (y) neu = B.zeilen[y.n].dom, neu.classList.add('hier'); hierZ = z; }
+  if (A.takte.length) { const a = akkordJetzt(A.takte, p + .03), R = S.raster, rest = a?.dann ? Math.min(R.takt, Math.ceil((a.um - p) / R.per - .06)) : 0, key = a ? a.jetzt + '>' + a.dann + rest : ''; if (key !== bandAlt) { bandAlt = key; const [b, s, i] = $('akkord').children, w = x => x && x !== '–' ? versetze(x) : x; b.textContent = a ? w(a.jetzt) || '–' : '–'; b.classList.toggle('lang', b.textContent.length > 4); s.textContent = a?.dann ? 'dann ' + (a.dann === '–' ? 'Pause' : w(a.dann)) : ''; if (i.childNodes.length !== R.takt) i.replaceChildren(...Array.from({ length: R.takt }, () => el('u'))); [...i.children].forEach((u, q) => u.classList.toggle('an', q < rest)); } }
+  if (mit) { const n = naechsteZeile(p); if (n !== mit.n) { if (mit.n != null) B.zeilen[mit.n]?.dom.classList.remove('dran'); mit.n = n; neu = n == null ? null : B.zeilen[n].dom; neu?.classList.add('dran'); } } else if (neu) { const zt = A.takte[hierT], zz = A.zeilen[hierZ], o = zt && B.zeilen[zt.n].dom, u = zz && B.zeilen[zz.n].dom; neu = u && o ? (u.offsetTop - o.offsetTop > 0 && u.offsetTop - o.offsetTop < $('text').clientHeight * .4 ? o : u) : u || o; }
+  if (neu) rolle_blatt(neu);
+}
+// die aktuelle Zeile bleibt im oberen Drittel. Wer selbst scrollt, hat fünf Sekunden Ruhe.
+function rolle_blatt(d) { const c = $('text'); if (c.scrollHeight <= c.clientHeight + 4 || performance.now() < handBis) return; c.scrollTo({ top: d.offsetTop - c.clientHeight * .3, behavior: wenigerBewegung.matches || !lauf.playing ? 'auto' : 'smooth' }); }
+for (const e of ['wheel', 'touchmove']) $('text').addEventListener(e, () => { handBis = performance.now() + 5000; }, { passive: true });
+function zurZeile(n, k) { const l = A.zeilen.some(x => x.n === n) ? A.zeilen : A.takte, w = l.filter(x => x.n === n && (k < 0 || x.k == null || x.k === k)); if (!w.length) return; const p = lauf.pos, x = w.reduce((a, b) => Math.abs(b.t - p) < Math.abs(a.t - p) ? b : a); handBis = 0; spring(x.t + .001); }
+function grossZeigen() { const g = !!S?.notes && (!!mit || merk.get('gross', false)); $('song').classList.toggle('gross', g); $('gross').setAttribute('aria-pressed', g); $('gross').setAttribute('aria-label', g ? 'Pult wieder zeigen' : 'Blatt groß'); male(); schleifeBild(); }
+$('gross').onclick = () => { merk.set('gross', !merk.get('gross', false)); grossZeigen(); hierT = hierZ = -1; laufNeu(); };
 for (const [id, d] of [['kleiner', -2], ['groesser', 2]]) $(id).onclick = () => { merk.set('schrift', Math.max(13, Math.min(40, merk.get('schrift', 18) + d))); zeigText(); };
+
+// Mittippen: Song läuft, bei jeder neuen Zeile einmal tippen
+function naechsteZeile(p) { const l = tippbar(B), v = passend(B, S.zeiten || []).filter(x => x.t <= p + .35).at(-1); return v ? l[l.indexOf(v.n) + 1] ?? null : l[0]; }
+function mittippen() {
+  zu(); if (!tippbar(B).length) return blattSchreiben(); S.set.loop.on = false; schleife(); if (lauf.playing) Ton.send('pause'); S.zeiten ||= []; mit = { ab: 0, n: null }; spring(0); $('mittippen').hidden = false; grossZeigen(); laufNeu(); tippKnopf(); handBis = 0;
+  if (!merk.get('mittippen', false)) { merk.set('mittippen', true); fenster('Einmal mittippen', [el('p', { textContent: 'Der Song läuft, und du tippst am Anfang jeder Zeile auf „Nächste Zeile“. Die nächste ist umrandet.' }), el('p', { textContent: 'Kommt eine Zeile noch einmal, etwa beim zweiten Refrain, tippst du direkt auf die Zeile im Blatt.' }), el('p', { textContent: 'Vertan? „Zurück“ springt ein paar Sekunden vor die letzte Zeile.' }), el('div', { className: 'knoepfe' }, knopf('Verstanden', zu, 'haupt'))]); }
+}
+function tippKnopf() { if (mit) $('tippzeile').textContent = lauf.playing ? 'Nächste Zeile' : 'Song abspielen'; }
+function tippe(n) {
+  if (n == null) return melde('Das war die letzte Zeile. Kommt noch eine Wiederholung, tippe auf die Zeile im Blatt.'); if (!lauf.playing || lauf.wait > 0) return melde('Erst den Song abspielen');
+  if (!tippbar(B).includes(n)) { const b = B.teile.flatMap(t => t.bloecke).find(b => b.takte.includes(n)); n = b.text[0]; }
+  const z = B.zeilen[n], p = hoere(), t = z.art === 'takte' && S.raster ? naheEins(S.raster, p) : Math.max(0, Math.round((p - .15) * 100) / 100);
+  S.zeiten = S.zeiten.filter(x => !(x.t > mit.ab - .05 && x.t <= p + .4) && Math.abs(x.t - t) > .3); S.zeiten.push({ t, z: z.i, s: z.roh }); S.zeiten.sort((a, b) => a.t - b.t); mit.ab = Math.max(p, t) + .1; mit.n = null; handBis = 0; laufNeu(); sichern();
+}
+$('tippzeile').onclick = () => { if (!lauf.playing) { if (lauf.pos >= S.dur - .5) spring(0); spielen(); } else tippe(naechsteZeile(Math.max(hoere(), mit.ab - .1))); };
+$('tippweg').onclick = () => { const p = hoere(), v = S.zeiten.filter(x => x.t <= p + .5).at(-1); if (!v) return spring(0); S.zeiten = S.zeiten.filter(x => x !== v); mit.n = null; laufNeu(); spring(Math.max(0, v.t - 4)); sichern(); };
+function tippEnde(still) { if (!mit) return; mit = null; $('mittippen').hidden = true; if (!S) return; if (lauf.playing) Ton.send('pause'); const da = S.zeiten?.length; if (!da) S.zeiten = null; grossZeigen(); laufNeu(); sichern(true); if (!still) melde(da ? 'Der Text läuft jetzt mit' : 'Es wurde nichts getippt'); }
+$('tippfertig').onclick = () => { tippEnde(); spring(0); };
+$('mitlaufen').onclick = mittippen; $('blattneu').onclick = () => blattSchreiben();
+$('mitmenue').onclick = () => {
+  if (mit) return; const a = A?.art; fenster('Akkorde und Text', [el('p', { textContent: a === 'takte' ? 'Die Akkorde laufen im Takt mit, weil im Blatt Taktstriche stehen.' : a === 'verteilt' ? 'Die Zeilen sind gleichmäßig auf den Song verteilt. Passt das nicht genau, tippst du sie einmal mit.' : a === 'getippt' ? 'Das Blatt läuft so mit, wie es getippt wurde. Zum Verbessern einfach noch einmal mittippen, auch nur ab einer bestimmten Stelle.' : 'Damit das Blatt mitläuft, tippst du beim Abspielen einmal jede Zeile an.' }), el('p', { className: 'klein', textContent: 'Tippst du beim Spielen auf eine Zeile oder einen Takt, springt der Song dorthin. Änderst du die Tonart, ändern sich die Akkorde mit.' }),
+    el('div', { className: 'knoepfe' }, knopf('Einmal mittippen', mittippen, a === 'takte' ? '' : 'haupt'), knopf('Blatt bearbeiten', () => blattSchreiben())), S.zeiten?.length ? knopf('Getippte Zeiten löschen', () => { S.zeiten = null; laufNeu(); sichern(true); zu(); melde('Zeiten gelöscht'); }, 'weg') : null]);
+};
+const BLATTHILFE = 'Mit Taktstrichen laufen Akkorde von selbst mit: E7 | A7 | H7 | E7. Eine Überschrift wie „Refrain“ gehört zur Stelle mit demselben Namen.';
+function blattSchreiben() { const n = el('textarea', { className: 'noten', value: S.notes, placeholder: 'Strophe\nE7 | A7 | E7 | E7\n\nRefrain\nA7 | H7 | E7 | E7', spellcheck: false, autocapitalize: 'off' }); fenster('Akkorde und Text', [n, el('p', { className: 'klein', textContent: BLATTHILFE }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf('Speichern', () => { S.notes = n.value.trimEnd(); zu(); zeigText(); sichern(true); }, 'haupt'))]); }
 
 // ---------------------------------------------------------------- Bearbeiten und weitergeben
 $('mehr').onclick = () => bearbeite(false);
 function bearbeite(neu) {
-  const t = el('input', { value: S.title, maxLength: 60 }), b = el('input', { type: 'number', inputMode: 'decimal', min: 40, max: 260, step: .1, value: S.bpm || '' }), k = el('select', {}, el('option', { value: '', textContent: 'unbekannt' }), [false, true].flatMap(moll => TON.map((_, root) => el('option', { value: root + (moll ? 'm' : ''), textContent: tonart({ root, moll }) })))), n = el('textarea', { value: S.notes, placeholder: 'Akkorde, Text oder Absprachen' }); k.value = S.key ? S.key.root + (S.key.moll ? 'm' : '') : '';
+  const t = el('input', { value: S.title, maxLength: 60 }), b = el('input', { type: 'number', inputMode: 'decimal', min: 40, max: 260, step: .1, value: S.bpm || '' }), k = el('select', {}, el('option', { value: '', textContent: 'unbekannt' }), [false, true].flatMap(moll => TON.map((_, root) => el('option', { value: root + (moll ? 'm' : ''), textContent: tonart({ root, moll }) })))), n = el('textarea', { className: 'noten', value: S.notes, placeholder: 'E7 | A7 | E7 | E7', spellcheck: false }); k.value = S.key ? S.key.root + (S.key.moll ? 'm' : '') : '';
   let tips = []; const tipp = knopf('Tippen', () => { const j = performance.now(); if (tips.length && j - tips.at(-1) > 2000) tips = []; tips.push(j); if (tips.length > 3) b.value = Math.round(60000 * (tips.length - 1) / (j - tips[0]) * 10) / 10; });
   const sp = S.stems.map(st => { const name = el('input', { value: st.name, maxLength: 24, ariaLabel: 'Name der Spur' }), ins = el('select', { ariaLabel: 'Instrument' }, INSTRUMENTE.map(([x]) => el('option', { value: x, textContent: x }))); ins.value = st.ins; ins.onchange = () => { if (INSTRUMENTE.some(([x]) => x === name.value) || !name.value) name.value = ins.value; }; return { st, name, ins, dom: el('div', { className: 'spur' }, name, ins) }; });
   const fertig = async () => { S.title = t.value.trim() || S.title; const bpm = Math.max(0, Math.min(260, parseFloat(String(b.value).replace(',', '.')) || 0)), neuBpm = Math.abs(bpm - S.bpm) > .05 || (bpm && !S.raster); S.bpm = bpm; S.key = k.value ? { root: parseInt(k.value), moll: k.value.endsWith('m') } : null; S.notes = n.value.trimEnd(); sp.forEach(({ st, name, ins }, i) => { st.name = name.value.trim() || ins.value; st.ins = ins.value; Ton.send('setDrums', i, ['Schlagzeug', 'Klick'].includes(st.ins)); }); S.fertig = true; $('titel').textContent = S.title; zeigText(); kanaele(); klang(); rolleZeigen(); tempo(); male(); sichern(true); if (neuBpm) await rasterMit(bpm); };
-  fenster(neu ? 'Passt das so?' : 'Song bearbeiten', [neu ? el('p', { className: 'klein', textContent: 'Tempo, Takt und Tonart sind geschätzt. Hör kurz nach und korrigiere sie, falls nötig.' }) : null, el('label', {}, 'Titel', t), el('div', { className: 'zwei' }, el('label', {}, 'Tempo (BPM)', el('div', { className: 'bpm' }, b, tipp)), el('label', {}, 'Tonart', k)), S.raster ? knopf('Takte prüfen: Wo ist die Eins?', async () => { await fertig(); takteMenue(); }) : null, el('label', {}, 'Spuren', el('div', { className: 'liste' }, sp.map(x => x.dom))), el('label', {}, 'Akkorde und Text', n),
+  fenster(neu ? 'Passt das so?' : 'Song bearbeiten', [neu ? el('p', { className: 'klein', textContent: 'Tempo, Takt und Tonart sind geschätzt. Hör kurz nach und korrigiere sie, falls nötig.' }) : null, el('label', {}, 'Titel', t), el('div', { className: 'zwei' }, el('label', {}, 'Tempo (BPM)', el('div', { className: 'bpm' }, b, tipp)), el('label', {}, 'Tonart', k)), S.raster ? knopf('Takte prüfen: Wo ist die Eins?', async () => { await fertig(); takteMenue(); }) : null, el('label', {}, 'Spuren', el('div', { className: 'liste' }, sp.map(x => x.dom))), el('label', {}, 'Akkorde und Text', n), el('p', { className: 'klein', textContent: BLATTHILFE }),
     el('div', { className: 'knoepfe' }, knopf('Speichern', async () => { zu(); await fertig(); }, 'haupt'), S.demo || imRahmen ? null : knopf('Weitergeben', async () => { await fertig(); weitergeben([S]); })), S.demo ? knopf('Beispiel ausblenden', () => { merk.set('demo-weg', true); songs = songs.filter(x => x !== S); zu(); $('zurueck').click(); }, 'weg') : knopf('Song löschen', () => frage('Song löschen?', `„${S.title}“ wird von diesem Gerät entfernt.`, 'Löschen', async () => { const s = S; $('zurueck').click(); clearTimeout(sichT); await Lager.remove(s); songs = songs.filter(x => x !== s); zeigListe(); }), 'weg')]);
 }
 // Tempo von Hand geändert: Schläge mit dieser Vorgabe neu suchen
@@ -267,7 +326,7 @@ async function weitergeben(liste) {
         let name = rein(st.name); namen[name] = (namen[name] || 0) + 1; if (namen[name] > 1) name += ' ' + namen[name]; name += (st.file || '').match(/\.[a-z0-9]+$/i)?.[0] || '.wav';
         stems.push({ name: st.name, ins: st.ins, vol: s.set?.vol?.[st.id] ?? st.vol ?? 1, file: name, vor: st.vor, sek: st.sek }); teile.push({ name: dir + name, blob: f }); nr++;
       }
-      teile.push({ name: dir + 'song.json', blob: new Blob([JSON.stringify({ app: 'Proberaum', uid: s.uid || s.id, title: s.title, key: s.key, bpm: s.bpm, raster: s.raster, notes: s.notes, markers: s.markers, stems }, null, 1)]) });
+      teile.push({ name: dir + 'song.json', blob: new Blob([JSON.stringify({ app: 'Proberaum', uid: s.uid || s.id, title: s.title, key: s.key, bpm: s.bpm, raster: s.raster, notes: s.notes, zeiten: s.zeiten || undefined, markers: s.markers, stems }, null, 1)]) });
     }
     lade('Paket wird gepackt', 0); const blob = await zip(teile, v => lade('Paket wird gepackt', v)), heute = new Date(), name = (mehrere ? `Setliste ${heute.getDate()}-${heute.getMonth() + 1}-${heute.getFullYear()}` : rein(liste[0].title)) + ' - Proberaum.zip', file = new File([blob], name, { type: 'application/zip' }); lade(null);
     const mb = n => Math.max(1, Math.round(n / 1e6)) + ' MB', laden = () => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); zu(); };
@@ -278,7 +337,7 @@ async function weitergeben(liste) {
 // ---------------------------------------------------------------- Start
 (async () => {
   await Lager.open(); songs = (await Lager.list().catch(() => [])).sort((a, b) => a.order - b.order);
-  if (!merk.get('demo-weg', false)) { const m = merk.get('demo', {}), d = { id: 'demo', demo: true, fertig: true, title: 'Beispiel: Blues in A', key: { root: 9, moll: false }, bpm: 104, raster: m.raster || { t0: 0, per: 60 / 104, takt: 4, eins: 0, bpm: 104 }, dur: 58, stems: [['Schlagzeug', 'Schlagzeug'], ['Bass', 'Bass'], ['Gitarre', 'Gitarre'], ['Orgel', 'Orgel'], ['Solo-Gitarre', 'Gitarre']].map(([name, ins], i) => ({ id: 's' + i, name, ins, vol: 1 })), markers: m.markers || [{ t: 0, name: 'Strophe' }, { t: 12 * 240 / 104, name: 'Solo' }], notes: m.notes ?? 'A7  |  A7  |  A7  |  A7\nD7  |  D7  |  A7  |  A7\nE7  |  D7  |  A7  |  E7', set: m.set || {} }; const p = merk.get('demo-platz', 0); songs.splice(Math.min(p < 0 ? 0 : p, songs.length), 0, d); }
+  if (!merk.get('demo-weg', false)) { const m = merk.get('demo', {}), d = { id: 'demo', demo: true, fertig: true, title: 'Beispiel: Blues in A', key: { root: 9, moll: false }, bpm: 104, zeiten: m.zeiten || null, raster: m.raster || { t0: 0, per: 60 / 104, takt: 4, eins: 0, bpm: 104 }, dur: 58, stems: [['Schlagzeug', 'Schlagzeug'], ['Bass', 'Bass'], ['Gitarre', 'Gitarre'], ['Orgel', 'Orgel'], ['Solo-Gitarre', 'Gitarre']].map(([name, ins], i) => ({ id: 's' + i, name, ins, vol: 1 })), markers: m.markers || [{ t: 0, name: 'Strophe' }, { t: 12 * 240 / 104, name: 'Solo' }], notes: m.notes ?? 'A7  |  A7  |  A7  |  A7\nD7  |  D7  |  A7  |  A7\nE7  |  D7  |  A7  |  E7', set: m.set || {} }; const p = merk.get('demo-platz', 0); songs.splice(Math.min(p < 0 ? 0 : p, songs.length), 0, d); }
   zeigListe();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !imRahmen) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

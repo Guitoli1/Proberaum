@@ -99,7 +99,7 @@ class Mixer {
     if (this.playing || !this.len) return; if (this.pos >= this.len - 100) this.pos = 0;
     let wait = this.wantWet ? this.D + 256 : 256; this.clicks = [];
     if (vor.length) { wait = Math.max(wait, Math.ceil((Math.max(...vor.map(v => v.s)) + 0.05) * this.sr / 128) * 128); this.clicks = vor.map(v => ({ at: wait - v.s * this.sr, hi: v.hi, g: 1 })).sort((x, y) => x.at - y.at); }
-    this.playing = true; this.after = null; this.begin(this.pos, wait);
+    this.playing = true; this.halt = false; this.after = null; this.begin(this.pos, wait);
   }
   // Klick durch den Song: Stellen der Schläge in Abtastwerten, hi = die Eins
   setGrid(b, hi) { this.grid = b && b.length ? { b, hi } : null; }
@@ -115,9 +115,9 @@ class Mixer {
     this.t = 0; this.wait = wait; this.passed = false; this.env = T > 0 ? 0 : 1; this.envTo = 1; this.priming = 0;
     this.mode = this.wantWet ? 'wet' : 'dry'; this.wet = this.mode === 'wet' ? 1 : 0; this.dry.pos = Math.round(T); this.dry.jumpGains(); this.pos = T;
   }
-  pause() { if (!this.playing) return; if (this.wait > 0) { this.playing = false; this.clicks = []; this.wait = 0; return; } this.envTo = 0; this.after = () => { this.pos = this.position(); this.playing = false; }; }
+  pause() { if (!this.playing) return; if (this.wait > 0) { this.playing = false; this.clicks = []; this.wait = 0; return; } this.envTo = 0; this.halt = true; this.after = () => { this.halt = false; this.pos = this.position(); this.playing = false; }; }
   // springen; während des Spielens kurz aus- und wieder einblenden
-  seek(p) { p = Math.max(0, Math.min(this.len, p)); if (!this.playing) { this.pos = p; return; } if (this.wait > 0) { this.pos = p; this.playing = false; this.clicks = []; this.wait = 0; this.play(); return; } this.envTo = 0; this.after = () => this.begin(p, this.wantWet ? this.D + 256 : 256); }
+  seek(p) { p = Math.max(0, Math.min(this.len, p)); if (!this.playing) { this.pos = p; return; } if (this.wait > 0) { this.pos = p; this.playing = false; this.clicks = []; this.wait = 0; this.play(); return; } this.envTo = 0; if (this.halt) { this.after = () => { this.halt = false; this.pos = p; this.playing = false; }; return; } this.after = () => this.begin(p, this.wantWet ? this.D + 256 : 256); }
   setLoop(a, b, on) {
     const p = this.position(), alt = this.loop, v0 = this.voices[0], lief = this.playing && this.wait <= 0;
     // läuft die Zeitdehnung gerade schon wieder am alten Anfang, während noch das Ende zu hören ist?

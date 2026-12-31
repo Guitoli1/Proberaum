@@ -40,8 +40,14 @@
     <section id="pult" aria-label="Spuren">
       <div class="wahl" id="rolle" role="group" aria-label="Mitspielen oder anhören"><button data-v="mit">Ich spiele</button><button data-v="an">Anhören</button></div>
       <ul id="kanaele"></ul>
+      <button id="blattneu" hidden>Akkorde und Text dazuschreiben</button>
     </section>
-    <section id="blatt" hidden><div class="blattkopf"><h3>Akkorde und Text</h3><button id="kleiner" aria-label="Schrift kleiner">A−</button><button id="groesser" aria-label="Schrift größer">A+</button></div><pre id="text"></pre></section>
+    <section id="blatt" hidden>
+      <div class="blattkopf"><h3>Akkorde und Text</h3><div id="akkord" hidden><b></b><span></span><i aria-hidden="true"></i></div><button id="kleiner" aria-label="Schrift kleiner">A−</button><button id="groesser" aria-label="Schrift größer">A+</button><button id="mitmenue" aria-label="Mitlaufen einrichten"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button id="gross" aria-label="Blatt groß" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="auf" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="zu" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button></div>
+      <div id="text"></div>
+      <button id="mitlaufen" hidden>Soll der Text mitlaufen? Einmal mittippen</button>
+      <div id="mittippen" hidden><button id="tippzeile"></button><button id="tippweg">Zurück</button><button id="tippfertig">Fertig</button></div>
+    </section>
   </div>
   <footer id="dock">
     <div class="reihe">
@@ -67,6 +73,7 @@
 <script src="vorlauf.js"></script>
 <script src="audio.js"></script>
 <script src="takt.js"></script>
+<script src="blatt.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
