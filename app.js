@@ -44,6 +44,8 @@ const takt = t => taktNr(S.raster, t).nr, taktLang = () => S.raster.per * S.rast
 // was man gerade hört: seit der letzten Meldung ist Zeit vergangen, und bis zum Ohr dauert es noch etwas
 const hoere = () => !lauf.playing || lauf.wait > 0 || lauf.zeit == null ? lauf.pos : Math.max(0, lauf.pos + ((performance.now() - lauf.zeit) / 1000 - (Ton.ctx.outputLatency || 0) - (Ton.ctx.baseLatency || 0)) * S.set.rate);
 const suchtRaster = (song, roh, bpm) => { const i = song.stems.findIndex(s => s.ins === 'Schlagzeug'), k = song.stems.findIndex(s => s.ins === 'Klick'); try { return findRaster(k >= 0 ? [roh[k]] : i >= 0 ? [roh[i]] : roh, Ton.rate, bpm, roh.filter((_, q) => !['Schlagzeug', 'Klick'].includes(song.stems[q].ins)).concat(roh.length > 1 ? [] : roh)); } catch (e) { console.warn(e); return null; } };
+// iPhone und iPad beenden die App, wenn sie zu viel Speicher belegt. Lange Songs mit vielen Spuren laufen dort deshalb in Mono, das halbiert den Bedarf.
+const zuViel = (spuren, laenge) => apfel && spuren * laenge * 4 > (/iPhone/.test(navigator.userAgent) ? 300e6 : 500e6), inMono = d => { if (d.r) { for (let k = 0; k < d.l.length; k++) d.l[k] = (d.l[k] + d.r[k]) >> 1; d.r = null; } return d; };
 const nurBpm = bpm => bpm ? { t0: 0, per: 60 / bpm, takt: 4, eins: 0, bpm, hand: true } : null;
 
 // ---------------------------------------------------------------- Songliste
@@ -52,10 +54,14 @@ function zeigListe() {
   $('ichzeile').replaceChildren(ich ? 'Du spielst ' + ich.name : 'Was spielst du?', knopf(ich ? 'Ändern' : 'Auswählen', waehlIch));
   $('songs').replaceChildren(...songs.map((s, i) => el('li', {},
     el('button', { className: 'auf', onclick: () => oeffne(s) }, el('span', { className: 'tape', textContent: s.title }), el('span', { className: 'info', textContent: [tonart(s.key, s.set?.semis || 0), s.bpm ? Math.round(s.bpm * (s.set?.rate || 1)) + ' BPM' : '', zeit(s.dur)].filter(Boolean).join(', ') }), el('span', { className: 'punkte', ariaHidden: 'true' }, s.stems.map(st => { const p = el('i'); p.style.background = farbe(st, s); return p; }))),
-    songs.length > 1 ? el('div', { className: 'ordne' }, el('button', { ariaLabel: s.title + ' nach oben', disabled: i === 0, onclick: () => schieb(i, -1) }, icon('M5 15l7-7 7 7')), el('button', { ariaLabel: s.title + ' nach unten', disabled: i === songs.length - 1, onclick: () => schieb(i, 1) }, icon('M5 9l7 7 7-7'))) : null)));
+    el('button', { className: 'mehr', ariaLabel: s.title + ': weitergeben oder löschen', onclick: () => songMenue(s) }, icon('M5 12h.01M12 12h.01M19 12h.01')), songs.length > 1 ? el('div', { className: 'ordne' }, el('button', { ariaLabel: s.title + ' nach oben', disabled: i === 0, onclick: () => schieb(i, -1) }, icon('M5 15l7-7 7 7')), el('button', { ariaLabel: s.title + ' nach unten', disabled: i === songs.length - 1, onclick: () => schieb(i, 1) }, icon('M5 9l7 7 7-7'))) : null)));
   $('setliste').hidden = imRahmen || songs.filter(s => !s.demo).length < 2;
   $('hinweis').textContent = imRahmen ? 'Vorschau. Zum Proben bitte die eigentliche App auf dem Handy öffnen, dort funktionieren auch Weitergeben und der Betrieb ohne Internet.' : 'Alles bleibt auf diesem Gerät. Die App lädt keine Musik ins Internet.';
 }
+// Löschen geht auch hier, denn ein beschädigter Song lässt sich nicht erst öffnen
+const weg = s => frage('Song löschen?', `„${s.title}“ wird von diesem Gerät entfernt.`, 'Löschen', async () => { if (S === s) $('zurueck').click(); clearTimeout(sichT); if (s.demo) merk.set('demo-weg', true); else await Lager.remove(s).catch(e => console.warn(e)); songs = songs.filter(x => x !== s); zeigListe(); melde('Song gelöscht'); });
+const songMenue = s => fenster(s.title, el('div', { className: 'liste' }, knopf('Öffnen', () => { zu(); oeffne(s); }), s.demo || imRahmen ? null : knopf('Weitergeben', () => weitergeben([s])), knopf(s.demo ? 'Beispiel entfernen' : 'Song löschen', () => weg(s))));
+function gehtNicht(s, text) { const fehlt = /fehlen auf dem/.test(text); fenster(`„${s.title}“ lässt sich nicht öffnen`, [el('p', { textContent: text }), fehlt ? null : knopf('Noch einmal versuchen', () => { zu(); oeffne(s); }, 'blech'), fehlt || s.set?.sparsam ? null : knopf('Sparsam öffnen', () => { zu(); (s.set ||= {}).sparsam = true; oeffne(s); }, 'blech'), fehlt || s.set?.sparsam ? null : el('p', { className: 'klein', textContent: 'Sparsam heißt: Die Spuren laufen in Mono und brauchen nur halb so viel Speicher.' }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf('Song löschen', () => weg(s), 'eins'))]); }
 function schieb(i, d) { [songs[i], songs[i + d]] = [songs[i + d], songs[i]]; songs.forEach((s, k) => { s.order = k; if (!s.demo) Lager.save(s); }); merk.set('demo-platz', songs.findIndex(s => s.demo)); zeigListe(); }
 function waehlIch() {
   const namen = new Map(); for (const s of songs) for (const st of s.stems) if (!['Alles andere', 'Ganzer Mix', 'Klick'].includes(st.ins)) namen.set(st.name, st.ins); for (const n of ['Gesang', 'Gitarre', 'Bass', 'Schlagzeug', 'Keyboard']) if (!namen.has(n)) namen.set(n, n);
@@ -75,13 +81,15 @@ $('hilfe').onclick = () => {
 async function dateien(list) {
   await Ton.start(); let neu = null, viele = 0, alt = 0;
   try {
-    const packs = list.filter(f => /\.zip$/i.test(f.name) || f.type === 'application/zip'), ton = list.filter(f => TONDATEI.test(f.name) || f.type.startsWith('audio/'));
+    const packs = list.filter(f => /\.zip$/i.test(f.name) || f.type === 'application/zip'), ton = list.filter(f => TONDATEI.test(f.name) || f.type.startsWith('audio/')); let text = ''; const lies = async b => { const u = new Uint8Array(await b.arrayBuffer()); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(u); } catch { t = new TextDecoder('windows-1252').decode(u); } return t.replace(/\r\n?/g, '\n').replace(/^\ufeff/, '').trim().slice(0, 20000); };
+    for (const f of list) if (/\.txt$/i.test(f.name)) text ||= await lies(f); if (text && !packs.length && !ton.length) throw Error('Das ist nur der Text. Wähle die Musik gleich mit aus, oder öffne den Song und nimm dort „Text einfügen“.');
     for (const p of packs) {
       lade('Paket wird geöffnet'); const all = await unzip(p), meta = all.filter(e => /(^|\/)song\.json$/.test(e.name));
       if (meta.length) for (const m of meta) { const dir = m.name.replace(/song\.json$/, ''), info = JSON.parse(await m.blob.text()); neu = await anlegen(info.stems.map(s => ({ ...s, blob: all.find(e => e.name === dir + s.file)?.blob })).filter(s => s.blob), info); viele++; if (neu.erneuert) { alt++; delete neu.erneuert; } }
-      else { const w = all.filter(e => TONDATEI.test(e.name)); if (!w.length) throw Error('In diesem Paket ist keine Musik.'); const n = readNames(w.map(e => e.name)); neu = await anlegen(w.map((e, i) => ({ ...n.stems[i], file: e.name.replace(/^.*\//, ''), blob: e.blob })), { title: /[a-z]{2}/i.test(n.title) && n.title !== 'Neuer Song' ? n.title : p.name.replace(/\.zip$/i, '') }); viele++; }
+      else { const w = all.filter(e => TONDATEI.test(e.name)), tx = all.find(e => /\.txt$/i.test(e.name) && !/(liesmich|readme|license|lizenz)/i.test(e.name)); if (tx) text ||= await lies(tx.blob); if (!w.length) throw Error('In diesem Paket ist keine Musik.'); const n = readNames(w.map(e => e.name)); neu = await anlegen(w.map((e, i) => ({ ...n.stems[i], file: e.name.replace(/^.*\//, ''), blob: e.blob })), { title: /[a-z]{2}/i.test(n.title) && n.title !== 'Neuer Song' ? n.title : p.name.replace(/\.zip$/i, '') }); viele++; }
     }
     if (ton.length) { const n = readNames(ton.map(f => f.name)); neu = await anlegen(ton.map((f, i) => ({ ...n.stems[i], file: f.name, blob: f })), { title: n.title }); viele++; }
+    if (text && viele === 1 && neu && !neu.notes) { neu.notes = text; await Lager.save({ ...neu, roh: undefined }); }
     if (!viele) throw Error('Bitte Tondateien oder ein Songpaket auswählen.');
     lade(null); if (viele === 1) { zeigListe(); await oeffne(neu); if (!neu.fertig) bearbeite(true); } else { zeigListe(); melde(alt === viele ? `${alt} Songs aktualisiert` : alt ? `${viele - alt} neue Songs, ${alt} aktualisiert` : viele + ' Songs sind da'); }
   } catch (e) { console.warn(e); lade(null); zeigListe(); fenster('Das hat nicht geklappt', [el('p', { textContent: e.message || String(e) }), el('div', { className: 'knoepfe' }, knopf('Verstanden', zu, 'haupt'))]); }
@@ -135,32 +143,33 @@ async function anlegen(teile, info) {
   for (const [i, t] of teile.entries()) {
     lade(`${song.title}: ${t.name} (${i + 1} von ${teile.length})`, i / teile.length); await atmen(); let d;
     try { d = await Ton.decode(t.blob, t); } catch { throw Error(`„${t.file || t.name}“ kann dieses Gerät nicht lesen. Exportiere die Spur als MP3, AAC oder WAV.`); }
-    roh.push(d); song.dur = Math.max(song.dur, d.l.length / Ton.rate); song.stems.push({ id: 's' + i, name: t.name, ins: t.ins, file: t.file, vor: t.vor || undefined, sek: t.sek, vol: t.vol ?? 1, bild: [...outline(d)] });
+    if (zuViel(teile.length, d.l.length)) inMono(d); roh.push(d); song.dur = Math.max(song.dur, d.l.length / Ton.rate); song.stems.push({ id: (da ? Date.now().toString(36) + '-' : '') + 's' + i, name: t.name, ins: t.ins, file: t.file, vor: t.vor || undefined, sek: t.sek, vol: t.vol ?? 1, bild: [...outline(d)] });
   }
   if (!info.stems) { lade('Tempo, Takt und Tonart suchen'); await atmen(); const ohne = roh.filter((_, i) => !['Schlagzeug', 'Klick'].includes(song.stems[i].ins)); song.raster = suchtRaster(song, roh, 0); song.bpm = song.raster ? Math.round(song.raster.bpm * 10) / 10 : 0; await atmen(); song.key = ohne.length ? findKey(ohne, Ton.rate) : null; }
   if (da) {
-    for (const st of da.stems) await Lager.weg(da.id + '/' + st.id); song.id = da.id; song.order = da.order; song.erneuert = true; song.notes ||= da.notes; song.zeiten ||= da.zeiten || null; song.set = { ...da.set };
+    song.id = da.id; song.order = da.order; song.erneuert = true; song.notes ||= da.notes; song.zeiten ||= da.zeiten || null; song.set = { ...da.set };
     song.markers = [...song.markers, ...da.markers.filter(m => !song.markers.some(n => Math.abs(n.t - m.t) < 1))].sort((x, y) => x.t - y.t);
     for (const w of ['vol', 'stumm']) { song.set[w] = {}; for (const st of song.stems) { const o = da.stems.find(x => x.name === st.name); if (o && da.set?.[w]?.[o.id] != null) song.set[w][st.id] = da.set[w][o.id]; } }
   }
-  lade('Wird gespeichert'); for (const [i, t] of teile.entries()) await Lager.putFile(song.id + '/s' + i, new Blob([t.blob], { type: typ(t.file || '') })).catch(() => { throw Error('Der Speicher auf diesem Gerät ist voll.'); });
-  { const neu = song.erneuert; delete song.erneuert; await Lager.save(song); if (neu) song.erneuert = true; } if (da) songs[songs.indexOf(da)] = song; else songs.push(song); song.roh = roh; return song;
+  lade('Wird gespeichert'); // erst die neuen Spuren, dann der Song, dann die alten weg: Bricht es mittendrin ab, bleibt der alte Song heil
+  try { for (const [i, t] of teile.entries()) await Lager.putFile(song.id + '/' + song.stems[i].id, new Blob([await t.blob.arrayBuffer()], { type: typ(t.file || '') })); } catch (e) { console.warn(e); for (const st of song.stems) await Lager.weg(song.id + '/' + st.id).catch(() => {}); throw Error('Der Speicher auf diesem Gerät ist voll. Lösche Songs, die du nicht mehr brauchst, oder schaffe Platz.'); }
+  { const neu = song.erneuert; delete song.erneuert; await Lager.save(song); if (neu) song.erneuert = true; } if (da) for (const st of da.stems) await Lager.weg(da.id + '/' + st.id).catch(() => {}); if (da) songs[songs.indexOf(da)] = song; else songs.push(song); song.roh = roh; return song;
 }
 
 // ---------------------------------------------------------------- Song spielen
 async function oeffne(song) {
-  await Ton.start(); S = song; const set = song.set ||= {}; set.rate ||= 1; set.semis ||= 0; set.loop ||= { a: 0, b: 0, on: false }; set.stumm ||= {}; set.vol ||= {}; set.klick ||= { an: false, vol: 1 }; set.mit ??= !!ich;
+  merk.set('oeffnet', song.demo ? null : song.id); await Ton.start(); S = song; const set = song.set ||= {}; set.rate ||= 1; set.semis ||= 0; set.loop ||= { a: 0, b: 0, on: false }; set.stumm ||= {}; set.vol ||= {}; set.klick ||= { an: false, vol: 1 }; set.mit ??= !!ich;
   try {
     let roh = song.roh; delete song.roh;
-    if (!roh) { roh = []; if (song.demo) { lade('Beispiel wird gespielt'); await atmen(); roh = demoStems(Ton.rate).map(d => d[1]); } else for (const [i, st] of song.stems.entries()) { lade(`${st.name} (${i + 1} von ${song.stems.length})`, i / song.stems.length); await atmen(); const f = await Lager.file(song.id + '/' + st.id); if (!f) throw Error('Die Spuren dieses Songs fehlen auf dem Gerät.'); roh.push(await Ton.decode(f, st)); } }
+    if (!roh) { roh = []; if (song.demo) { lade('Beispiel wird gespielt'); await atmen(); roh = demoStems(Ton.rate).map(d => d[1]); } else for (const [i, st] of song.stems.entries()) { lade(`${st.name} (${i + 1} von ${song.stems.length})`, i / song.stems.length); await atmen(); const f = await Lager.file(song.id + '/' + st.id); if (!f) throw Error('Die Spuren dieses Songs fehlen auf dem Gerät. Hast du noch das Songpaket oder die Aufnahme, lösche den Song hier und hole ihn neu.'); const d = await Ton.decode(f, st); roh.push(set.sparsam || zuViel(song.stems.length, d.l.length) ? inMono(d) : d); } }
     if (song.demo && !song.stems[0].bild) { song.stems.forEach((st, i) => st.bild = [...outline(roh[i])]); song.dur = roh[0].l.length / Ton.rate; }
     if (song.raster === undefined) { lade('Takte suchen'); await atmen(); song.raster = suchtRaster(song, roh, song.bpm || 0) || nurBpm(song.bpm); if (song.raster && !song.bpm) song.bpm = Math.round(song.raster.bpm * 10) / 10; }
     Ton.send('setStems', roh.map((d, i) => ({ l: d.l, r: d.r, drums: ['Schlagzeug', 'Klick'].includes(song.stems[i].ins), target: 0 })));
-  } catch (e) { lade(null); S = null; zeigListe(); return melde(e.message); }
-  lade(null); $('liste').hidden = true; $('song').hidden = false; $('titel').textContent = song.title; $('ende').textContent = zeit(song.dur); lauf = { pos: 0, playing: false, wait: 0 }; zuletztPos = 0;
+  } catch (e) { console.warn(e); merk.set('oeffnet', null); lade(null); S = null; zeigListe(); return gehtNicht(song, e?.message || 'Eine Spur kann dieses Gerät nicht lesen.'); }
+  merk.set('oeffnet', null); lade(null); $('liste').hidden = true; $('song').hidden = false; $('titel').textContent = song.title; $('ende').textContent = zeit(song.dur); lauf = { pos: 0, playing: false, wait: 0 }; zuletztPos = 0;
   zeigText(); kanaele(); rolleZeigen(); klang(); tempo(); raster(); schleife(); stellen(); male(); zeigPos(); $('ein').setAttribute('aria-pressed', merk.get('ein', true));
 }
-$('zurueck').onclick = () => { tippEnde(true); Ton.send('pause'); if (S) sichern(true); S = null; schlaf(); zeigListe(); };
+$('zurueck').onclick = () => { tippEnde(true); Ton.send('pause'); if (S) sichern(true); S = null; schlaf(); zeigListe(); setTimeout(() => { if (!S) Ton.send('setStems', []); }, 400); };
 let sichT; function sichern(gleich) { const s = S; if (!s) return; if (s.demo) { merk.set('demo', { set: s.set, notes: s.notes, markers: s.markers, raster: s.raster, zeiten: s.zeiten }); return; } clearTimeout(sichT); const f = () => Lager.save(s).catch(console.warn); if (gleich) f(); else sichT = setTimeout(f, 400); }
 
 const LAUT = '<svg class="laut" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8.5a5 5 0 0 1 0 7"/></svg><svg class="leise" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg>';
@@ -355,7 +364,7 @@ function bearbeite(neu) {
   const sp = S.stems.map(st => { const name = el('input', { value: st.name, maxLength: 24, ariaLabel: 'Name der Spur' }), ins = el('select', { ariaLabel: 'Instrument' }, INSTRUMENTE.map(([x]) => el('option', { value: x, textContent: x }))); ins.value = st.ins; ins.onchange = () => { if (INSTRUMENTE.some(([x]) => x === name.value) || !name.value) name.value = ins.value; }; return { st, name, ins, dom: el('div', { className: 'spur' }, name, ins) }; });
   const fertig = async () => { S.title = t.value.trim() || S.title; const bpm = Math.max(0, Math.min(260, parseFloat(String(b.value).replace(',', '.')) || 0)), neuBpm = Math.abs(bpm - S.bpm) > .05 || (bpm && !S.raster); S.bpm = bpm; S.key = k.value ? { root: parseInt(k.value), moll: k.value.endsWith('m') } : null; neuesBlatt(n.value.trimEnd()); sp.forEach(({ st, name, ins }, i) => { st.name = name.value.trim() || ins.value; st.ins = ins.value; Ton.send('setDrums', i, ['Schlagzeug', 'Klick'].includes(st.ins)); }); S.fertig = true; $('titel').textContent = S.title; zeigText(); kanaele(); klang(); rolleZeigen(); tempo(); male(); sichern(true); if (neuBpm) await rasterMit(bpm); };
   fenster(neu ? 'Passt das so?' : 'Song bearbeiten', [neu ? el('p', { className: 'klein', textContent: 'Tempo, Takt und Tonart sind geschätzt. Hör kurz nach und korrigiere sie, falls nötig.' }) : null, el('label', {}, 'Titel', t), el('div', { className: 'zwei' }, el('label', {}, 'Tempo (BPM)', el('div', { className: 'bpm' }, b, tipp)), el('label', {}, 'Tonart', k)), S.raster ? knopf('Takte prüfen: Wo ist die Eins?', async () => { await fertig(); takteMenue(); }) : null, el('label', {}, 'Spuren', el('div', { className: 'liste' }, sp.map(x => x.dom))), S.stems.length === 1 && !S.demo && !imRahmen ? knopf('In Spuren zerlegen', async () => { await fertig(); trennFenster(S); }) : null, el('label', {}, 'Akkorde und Text', n), el('p', { className: 'klein', textContent: BLATTHILFE }),
-    el('div', { className: 'knoepfe' }, knopf('Speichern', async () => { zu(); await fertig(); }, 'haupt'), S.demo || imRahmen ? null : knopf('Weitergeben', async () => { await fertig(); weitergeben([S]); })), S.demo ? knopf('Beispiel ausblenden', () => { merk.set('demo-weg', true); songs = songs.filter(x => x !== S); zu(); $('zurueck').click(); }, 'weg') : knopf('Song löschen', () => frage('Song löschen?', `„${S.title}“ wird von diesem Gerät entfernt.`, 'Löschen', async () => { const s = S; $('zurueck').click(); clearTimeout(sichT); await Lager.remove(s); songs = songs.filter(x => x !== s); zeigListe(); }), 'weg')]);
+    el('div', { className: 'knoepfe' }, knopf('Speichern', async () => { zu(); await fertig(); }, 'haupt'), S.demo || imRahmen ? null : knopf('Weitergeben', async () => { await fertig(); weitergeben([S]); })), S.demo ? knopf('Beispiel ausblenden', () => { merk.set('demo-weg', true); songs = songs.filter(x => x !== S); zu(); $('zurueck').click(); }, 'weg') : knopf('Song löschen', () => weg(S), 'weg')]);
 }
 // Tempo von Hand geändert: Schläge mit dieser Vorgabe neu suchen
 async function rasterMit(bpm) {
@@ -400,6 +409,7 @@ async function weitergeben(liste) {
   zeigListe();
   let weiter = null; try { weiter = sessionStorage.getItem('weiter'); sessionStorage.removeItem('weiter'); } catch {}
   const abbruch = merk.get('trennt', null); if (abbruch) { const schon = merk.get('sparsam', false); merk.set('trennt', null); merk.set('sparsam', true); fenster('Das Zerlegen wurde unterbrochen', [el('p', { textContent: `„${abbruch}“ ist nicht fertig geworden. Die App muss dabei offen und der Bildschirm an bleiben.` }), el('p', { textContent: schon ? 'Der Speicher auf diesem Gerät reicht dafür vermutlich nicht. Zerlege den Song auf einem neueren Gerät und schick dir das Songpaket.' : 'Beim nächsten Versuch rechnet die App sparsamer, das kommt mit weniger Speicher aus.' }), el('div', { className: 'knoepfe' }, knopf('Verstanden', zu, 'haupt'))]); }
+  else if (merk.get('oeffnet', null) && !weiter) { const s = songs.find(x => x.id === merk.get('oeffnet')); merk.set('oeffnet', null); if (s) gehtNicht(s, 'Beim letzten Mal ist die App beim Öffnen dieses Songs stehen geblieben. Meist reicht dann der Speicher nicht.'); }
   else if (weiter) { const s = songs.find(x => x.id === weiter); if (s || weiter === 'neu') trennFenster(s); }
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !imRahmen) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

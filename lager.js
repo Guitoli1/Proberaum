@@ -16,7 +16,7 @@ const Lager = {
   },
   async file(key) { const v = await (this.db ? this.tx('dateien', 'readonly', s => s.get(key)) : this.mem.get('f' + key)); return v?.b instanceof ArrayBuffer ? new Blob([v.b], { type: v.t }) : v; },
   async weg(key) { return this.db ? this.tx('dateien', 'readwrite', s => s.delete(key)) : this.mem.delete('f' + key); },
-  async remove(song) { if (!this.db) return this.mem.delete(song.id); await this.tx('songs', 'readwrite', s => s.delete(song.id)); for (const st of song.stems) await this.tx('dateien', 'readwrite', s => s.delete(song.id + '/' + st.id)); },
+  async remove(song) { if (!this.db) { for (const k of [...this.mem.keys()]) if (k.startsWith('f' + song.id + '/')) this.mem.delete(k); return this.mem.delete(song.id); } await this.tx('songs', 'readwrite', s => s.delete(song.id)); await this.tx('dateien', 'readwrite', s => s.delete(IDBKeyRange.bound(song.id + '/', song.id + '/\uffff'))); },
 };
 
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
