@@ -49,6 +49,7 @@ sonst können sie ein paar Millisekunden auseinanderliegen.
 | **Text einfügen** | Liedtext hineinkopieren, die App sucht in der Gesangsspur, wo jede Zeile beginnt. Akkorde und Text werden zu einem Blatt |
 | **Griffe** | für die Gitarre: Griffbild für den aktuellen und den nächsten Akkord, mehrere Lagen zur Auswahl, Kapodaster mit Vorschlag |
 | **Schlagzeugnoten** | hört die Schlagzeugspur ab und schreibt Noten, fasst gleiche Takte zusammen, beschriftet Fills, jeder Takt lässt sich ändern |
+| **Als PDF** | Blatt, Griffbilder und Schlagzeugnoten auf A4, zum Drucken und Verschicken, auf dem Gerät erzeugt (`druck.js`) |
 | **Text erkennen** | schreibt beim Gesang mit (Deutsch, Englisch und fünf weitere Sprachen). Danach geht man die Zeilen einzeln durch: anhören, verbessern, weiter |
 | **Einzähler** | ein Takt vor dem Start, passend zur Stelle im Song |
 
