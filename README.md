@@ -66,7 +66,9 @@ Aufnahmen ohne Klick. `klein.js` verkleinert Spuren im Hintergrund mit
 `blatt.js` liest Akkorde und Text und ordnet ihnen Zeiten zu. `akkorde.js` erkennt Akkorde ohne
 Modell aus Tonvorrat, Bass und Taktraster, `textlage.js` legt bekannten Text an die Gesangsspur, mit dem kleinen Lautnetz `lautnetz.js`
 (55 KB, gelernt mit `docs/lautnetz/` an 30 Songs aus [JamendoLyrics](https://github.com/f90/jamendolyrics)). In der Kreuzprüfung begannen
-96 % der deutschen und 75 % der englischen Zeilen höchstens eine Sekunde neben der richtigen Stelle. `trennen.js` zerlegt fertige Songs mit
+96 % der deutschen und 75 % der englischen Zeilen höchstens eine Sekunde neben der richtigen Stelle. `erkennen.js` und `woerter.js` schreiben
+den Gesang mit [Whisper small](https://github.com/openai/whisper) mit (MIT, 8 Bit, gebaut mit `docs/whisper/bau.py`). An 30 echten, vorher
+in Spuren zerlegten Songs waren 27 % der deutschen und 36 % der englischen Wörter falsch. `trennen.js` zerlegt fertige Songs mit
 [SCNet](https://github.com/starrytong/SCNet) (MIT, kleine Fassung, 11 MB) in [ONNX Runtime Web](https://onnxruntime.ai) (MIT). Beides liegt in
 `modell/` und wird erst beim ersten Zerlegen geladen. `docs/modell/` enthält die Skripte, mit denen die Modelldatei entstanden ist.
 Vor jeder verkleinerten Spur steht ein kurzes Suchzeichen (`vorlauf.js`), damit alle Spuren nach dem Entpacken genau übereinanderliegen.
