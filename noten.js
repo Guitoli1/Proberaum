@@ -85,7 +85,7 @@ function notenZeig() {
 }
 // so viele Takte nebeneinander, wie bei der gewählten Größe passen
 function notenBreite() { const box = $('noten'); if (!NB || box.hidden) return; const W = 18 + NB.R.takt * NB.BW, w = box.clientWidth - 12, hoch = $('song').classList.contains('gross') ? box.clientHeight * .6 * W / 96 : 1e9, will = Math.max(120, Math.min(W * .98, hoch) * merk.get('notengroesse', 1)), n = Math.max(1, Math.floor((w + 14) / (will + 14))); box.style.setProperty('--bw', Math.floor((w - (n - 1) * 14) / n) + 'px'); box.classList.toggle('eine', n < 2); }
-addEventListener('resize', () => { if (S && NB) notenBreite(); });
+addEventListener('resize', () => { if (NB) notenBreite(); });
 function notenTipp(z, j) { const q = z.takte.length, lauft = notenHier && notenHier.z === z ? Math.floor(notenHier.i / q) * q : 0, x = z.alle[lauft + j] || z.alle[j]; if (notenAendern) return taktAendern(x, z); handBis = 0; spring(x.t + .001); }
 function notenLauf(p) {
   if (!NB || $('noten').hidden) return; const k = beiZeit(NB.takte, p + .02), x = NB.takte[k < 0 || k == null ? -1 : k], alt = notenHier; if (!x) { if (alt) { alt.bar.classList.remove('hier'); alt.z.dom.classList.remove('hier'); notenHier = null; } notenKopf(NB.teile[0], null); return; }
