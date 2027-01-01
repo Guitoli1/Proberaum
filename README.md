@@ -47,6 +47,7 @@ sonst können sie ein paar Millisekunden auseinanderliegen.
 | **Akkorde und Text** | laufen beim Spielen mit, der Pfeilknopf macht das Blatt groß. Takte mit senkrechtem Strich trennen (`E7 \| A7 \| H7 \| E7`), Überschriften gehören zur gleichnamigen Stelle. Liedtext einmal mittippen. Tippen auf eine Zeile springt dorthin, bei anderer Tonart ändern sich die Akkorde mit |
 | **Akkorde finden** | hört Gitarren, Tasten und Bass ab und füllt das Blatt Takt für Takt. Unsichere Akkorde bekommen ein Fragezeichen und lassen sich einzeln durchgehen |
 | **Text einfügen** | Liedtext hineinkopieren, die App sucht in der Gesangsspur, wo jede Zeile beginnt. Akkorde und Text werden zu einem Blatt |
+| **Text erkennen** | schreibt beim Gesang mit (Deutsch, Englisch und fünf weitere Sprachen). Danach geht man die Zeilen einzeln durch: anhören, verbessern, weiter |
 | **Einzähler** | ein Takt vor dem Start, passend zur Stelle im Song |
 
 Ein Fußpedal zum Umblättern (Bild auf / Bild ab) springt zwischen den Stellen, die Leertaste startet und stoppt.

@@ -6,11 +6,13 @@ LAME (in mp3.wasm enthalten), LGPL, https://lame.sourceforge.io
 SCNet (modell/scnet.onnx, modell/scnet-klein.onnx), MIT-Lizenz, Copyright (c) 2024 starrytong, https://github.com/starrytong/SCNet
   Gewichte: scnet_checkpoint_musdb18.ckpt aus Music-Source-Separation-Training v.1.0.6 (Roman Solovyev, MIT),
   hier als ONNX für Stücke von 5,5 s und 3,7 s gebaut, Gewichte in 8 und 16 Bit (docs/modell/bau.py, klein.py)
+Whisper small (modell/whisper-*, modell/wortliste.bin), MIT-Lizenz, Copyright (c) 2022 OpenAI, https://github.com/openai/whisper
+  Gewichte aus dem ONNX-Export von sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx), hier mit eigener Schleife neu gebaut, Gewichte in 8 Bit (docs/whisper/bau.py)
 ONNX Runtime Web 1.31.1 (modell/ort*), MIT-Lizenz, Copyright (c) Microsoft Corporation, https://onnxruntime.ai
 lautnetz.js: eigene Messwerte, gelernt an Gesang und Wortzeiten aus JamendoLyrics (https://github.com/f90/jamendolyrics), enthält keine Aufnahmen oder Texte
 Schriften: Permanent Marker (Apache 2.0), Barlow Semi Condensed (OFL)
 
-Der folgende MIT-Lizenztext gilt sinngemäß für SCNet und ONNX Runtime Web mit den oben genannten Urhebern.
+Der folgende MIT-Lizenztext gilt sinngemäß für SCNet, Whisper und ONNX Runtime Web mit den oben genannten Urhebern.
 
 Lizenztext wasm-media-encoders:
 

@@ -90,7 +90,7 @@ class Mixer {
     this.playing = false; this.mode = 'dry'; this.wet = 0; this.wait = 0; this.priming = 0; this.env = 0; this.envTo = 0; this.master = 1; this.pos = 0; this.clicks = []; this.t = 0; this.click = { t: 1e9, f: 1000, g: 1 }; this.grid = null; this.clickGain = 0;
     this.passed = false; this.passes = 0; this.bL = new Float32Array(128); this.bR = new Float32Array(128); this.after = null; this.limit = 1;
   }
-  setStems(list) { this.stems = list.map(s => ({ ...s, target: (s.target ?? 1) / 32768, peak: 0 })); this.len = Math.max(0, ...this.stems.map(s => s.l.length)); this.playing = false; this.env = this.envTo = 0; this.pos = 0; this.loop = { a: 0, b: 0, on: false }; this.passed = false; this.clicks = []; this.grid = null; }
+  setStems(list) { for (const s of this.stems || []) for (const x of [s.l, s.r]) try { x?.buffer.transfer?.(0); } catch {} /* alte Spuren sofort freigeben, der Aufräumdienst kommt hier oft zu spät */ this.stems = list.map(s => ({ ...s, target: (s.target ?? 1) / 32768, peak: 0 })); this.len = Math.max(0, ...this.stems.map(s => s.l.length)); this.playing = false; this.env = this.envTo = 0; this.pos = 0; this.loop = { a: 0, b: 0, on: false }; this.passed = false; this.clicks = []; this.grid = null; }
   setGain(i, g) { if (this.stems[i]) this.stems[i].target = g / 32768; }
   setDrums(i, d) { if (this.stems[i] && this.stems[i].drums !== d) { this.stems[i].drums = d; if (this.playing && this.mode === 'wet') this.seek(this.position()); } }
   get wantWet() { return this.voices.length > 0 && (this.rate !== 1 || this.semis !== 0); }
