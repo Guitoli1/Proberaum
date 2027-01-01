@@ -26,11 +26,13 @@ for (const [k, a] of [['lesen', 'open'], ['fenster', 'open'], ['song', 'hidden']
 // Dateien herausgeben. Auf iPhone und iPad nur über „Teilen“: Ein Download würde die App dort durch eine Vorschau ohne Zurück ersetzen.
 const apfel = /iPhone|iPad|Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1, teilbar = f => !!navigator.canShare?.({ files: [f] });
 const herunter = f => { const a = el('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
-const teileDatei = (f, titel) => navigator.share({ files: [f], title: titel }).then(() => true, e => { if (e.name === 'AbortError') return false; if (apfel) { melde('Teilen hat nicht geklappt. Bitte noch einmal tippen.'); return false; } herunter(f); return true; });
+// ohne Titel: iPhone und iPad machen aus ihm sonst eine zweite Datei „Text.txt“, in der nur der Name steht
+const beizettel = t => /^[^\n]* - Proberaum$/.test((t || '').trim());
+const teileDatei = f => navigator.share({ files: [f] }).then(() => true, e => { if (e.name === 'AbortError') return false; if (apfel) { melde('Teilen hat nicht geklappt. Bitte noch einmal tippen.'); return false; } herunter(f); return true; });
 // Anleitung in der App lesen. Die PDF gibt es dort zum Weitergeben.
 async function anleitung() {
   zu(); const d = $('lesen'), i = $('lesetext'); if (!i.firstChild) { const t = await fetch('anleitung.html').then(r => r.ok ? r.text() : null, () => null); if (!t) return melde('Die Anleitung ist gerade nicht erreichbar'); i.innerHTML = t; } if (!d.open) d.showModal(); i.scrollTop = 0;
-  const k = $('lesepdf'); k.hidden = true; try { const b = await (await fetch('Anleitung.pdf')).blob(), f = new File([b], 'Proberaum-Anleitung.pdf', { type: 'application/pdf' }); k.textContent = teilbar(f) ? 'PDF teilen' : 'PDF sichern'; k.onclick = () => teilbar(f) ? teileDatei(f, 'Proberaum-Anleitung') : herunter(f); k.hidden = apfel && !teilbar(f); } catch {}
+  const k = $('lesepdf'); k.hidden = true; try { const b = await (await fetch('Anleitung.pdf')).blob(), f = new File([b], 'Proberaum-Anleitung.pdf', { type: 'application/pdf' }); k.textContent = teilbar(f) ? 'PDF teilen' : 'PDF sichern'; k.onclick = () => teilbar(f) ? teileDatei(f) : herunter(f); k.hidden = apfel && !teilbar(f); } catch {}
 }
 $('lesezu').onclick = () => $('lesen').close();
 function frage(titel, text, ja, f) { fenster(titel, [el('p', { textContent: text }), el('div', { className: 'knoepfe' }, knopf('Abbrechen', zu), knopf(ja, () => { zu(); f(); }, 'haupt'))]); }
@@ -82,7 +84,7 @@ async function dateien(list) {
   await Ton.start(); let neu = null, viele = 0, alt = 0;
   try {
     const packs = list.filter(f => /\.zip$/i.test(f.name) || f.type === 'application/zip'), ton = list.filter(f => TONDATEI.test(f.name) || f.type.startsWith('audio/')); let text = ''; const lies = async b => { const u = new Uint8Array(await b.arrayBuffer()); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(u); } catch { t = new TextDecoder('windows-1252').decode(u); } return t.replace(/\r\n?/g, '\n').replace(/^\ufeff/, '').trim().slice(0, 20000); };
-    for (const f of list) if (/\.txt$/i.test(f.name)) text ||= await lies(f); if (text && !packs.length && !ton.length) throw Error('Das ist nur der Text. Wähle die Musik gleich mit aus, oder öffne den Song und nimm dort „Text einfügen“.');
+    for (const f of list) if (/\.txt$/i.test(f.name)) text ||= await lies(f); if (!text.includes('\n')) { if (text && !packs.length && !ton.length) throw Error('In dieser Text-Datei steht kein Liedtext. Du brauchst nur die ZIP-Datei.'); text = ''; } if (text && !packs.length && !ton.length) throw Error('Das ist nur der Text. Wähle die Musik gleich mit aus, oder öffne den Song und nimm dort „Text einfügen“.');
     for (const p of packs) {
       lade('Paket wird geöffnet'); const all = await unzip(p), meta = all.filter(e => /(^|\/)song\.json$/.test(e.name));
       if (meta.length) for (const m of meta) { const dir = m.name.replace(/song\.json$/, ''), info = JSON.parse(await m.blob.text()); neu = await anlegen(info.stems.map(s => ({ ...s, blob: all.find(e => e.name === dir + s.file)?.blob })).filter(s => s.blob), info); viele++; if (neu.erneuert) { alt++; delete neu.erneuert; } }
@@ -398,13 +400,13 @@ async function weitergeben(liste) {
     }
     lade('Paket wird gepackt', 0); const blob = await zip(teile, v => lade('Paket wird gepackt', v)), heute = new Date(), name = (mehrere ? `Setliste ${heute.getDate()}-${heute.getMonth() + 1}-${heute.getFullYear()}` : rein(liste[0].title)) + ' - Proberaum.zip', file = new File([blob], name, { type: 'application/zip' }); lade(null);
     const mb = n => Math.max(1, Math.round(n / 1e6)) + ' MB', geht = teilbar(file);
-    fenster(mehrere ? 'Setliste ist fertig' : 'Songpaket ist fertig', [el('p', { textContent: `${name}, ${mb(blob.size)}. Schick die Datei an die Band. Dort in der App auf „Songpaket öffnen“ tippen.` }), gespart > 1e6 ? el('p', { className: 'klein', textContent: `Die Spuren sind jetzt MP3 und zusammen ${mb(gespart)} kleiner, auch auf diesem Gerät.` }) : null, el('p', { className: 'klein', textContent: 'Bitte nur innerhalb der Band weitergeben, wenn Aufnahmen anderer Künstler darin stecken.' }), el('div', { className: 'knoepfe' }, apfel && geht ? null : knopf('Sichern', () => { herunter(file); zu(); }), geht ? knopf(apfel ? 'Teilen oder sichern' : 'Teilen', () => teileDatei(file, name.replace('.zip', '')).then(ok => ok && zu()), 'haupt') : null)]);
+    fenster(mehrere ? 'Setliste ist fertig' : 'Songpaket ist fertig', [el('p', { textContent: `${name}, ${mb(blob.size)}. Schick die Datei an die Band. Dort in der App auf „Songpaket öffnen“ tippen.` }), gespart > 1e6 ? el('p', { className: 'klein', textContent: `Die Spuren sind jetzt MP3 und zusammen ${mb(gespart)} kleiner, auch auf diesem Gerät.` }) : null, el('p', { className: 'klein', textContent: 'Bitte nur innerhalb der Band weitergeben, wenn Aufnahmen anderer Künstler darin stecken.' }), el('div', { className: 'knoepfe' }, apfel && geht ? null : knopf('Sichern', () => { herunter(file); zu(); }), geht ? knopf(apfel ? 'Teilen oder sichern' : 'Teilen', () => teileDatei(file).then(ok => ok && zu()), 'haupt') : null)]);
   } catch (e) { console.warn(e); lade(null); melde('Das Packen hat nicht geklappt: ' + e.message); }
 }
 
 // ---------------------------------------------------------------- Start
 (async () => {
-  await Lager.open(); songs = (await Lager.list().catch(() => [])).sort((a, b) => a.order - b.order);
+  await Lager.open(); songs = (await Lager.list().catch(() => [])).sort((a, b) => a.order - b.order); for (const s of songs) if (beizettel(s.notes)) { s.notes = ''; delete s.zeiten; Lager.save(s).catch(() => {}); }
   if (!merk.get('demo-weg', false)) { const m = merk.get('demo', {}), d = { id: 'demo', demo: true, fertig: true, title: 'Beispiel: Blues in A', key: { root: 9, moll: false }, bpm: 104, zeiten: m.zeiten || null, raster: m.raster || { t0: 0, per: 60 / 104, takt: 4, eins: 0, bpm: 104 }, dur: 58, stems: [['Schlagzeug', 'Schlagzeug'], ['Bass', 'Bass'], ['Gitarre', 'Gitarre'], ['Orgel', 'Orgel'], ['Solo-Gitarre', 'Gitarre']].map(([name, ins], i) => ({ id: 's' + i, name, ins, vol: 1 })), markers: m.markers || [{ t: 0, name: 'Strophe' }, { t: 12 * 240 / 104, name: 'Solo' }], notes: m.notes ?? 'A7  |  A7  |  A7  |  A7\nD7  |  D7  |  A7  |  A7\nE7  |  D7  |  A7  |  E7', set: m.set || {} }; const p = merk.get('demo-platz', 0); songs.splice(Math.min(p < 0 ? 0 : p, songs.length), 0, d); }
   zeigListe();
   let weiter = null; try { weiter = sessionStorage.getItem('weiter'); sessionStorage.removeItem('weiter'); } catch {}
