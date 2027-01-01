@@ -43,8 +43,11 @@
       <button id="blattneu" hidden>Akkorde und Text dazuschreiben</button>
     </section>
     <section id="blatt" hidden>
-      <div class="blattkopf"><h3>Akkorde und Text</h3><div id="akkord" hidden><b></b><span></span><i aria-hidden="true"></i></div><button id="kleiner" aria-label="Schrift kleiner">A−</button><button id="groesser" aria-label="Schrift größer">A+</button><button id="mitmenue" aria-label="Mitlaufen einrichten"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button id="gross" aria-label="Blatt groß" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="auf" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="zu" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button></div>
+      <div id="reiter" role="group" aria-label="Ansicht" hidden><button data-v="blatt">Blatt</button><button data-v="griffe">Griffe</button><button data-v="noten">Noten</button></div>
+      <div class="blattkopf"><h3>Akkorde und Text</h3><div id="teil" hidden><b></b><span></span></div><div id="akkord" hidden><b></b><span></span><i aria-hidden="true"></i></div><button id="kleiner" aria-label="Schrift kleiner">A−</button><button id="groesser" aria-label="Schrift größer">A+</button><button id="mitmenue" aria-label="Mitlaufen einrichten"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button id="gross" aria-label="Blatt groß" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="auf" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="zu" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button></div>
+      <div id="griffe" hidden></div>
       <div id="text"></div>
+      <div id="noten" hidden></div>
       <button id="mitlaufen" hidden>Soll der Text mitlaufen? Einmal mittippen</button>
       <div id="mittippen" hidden><button id="tippzeile"></button><button id="tippweg">Zurück</button><button id="tippfertig">Fertig</button></div>
     </section>
@@ -76,6 +79,8 @@
 <script src="takt.js"></script>
 <script src="blatt.js"></script>
 <script src="akkorde.js"></script>
+<script src="griffe.js"></script>
+<script src="noten.js"></script>
 <script src="finden.js"></script>
 <script src="erkennen.js"></script>
 <script src="app.js"></script>

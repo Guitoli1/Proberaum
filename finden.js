@@ -65,7 +65,7 @@ async function sucheText(text) {
 // ---------------------------------------------------------------- Unsichere Akkorde durchgehen
 const zeileText = z => { const t = z.zellen.map(w => w.join(' ')).join(' | '); return (z.zellen.length === 1 ? '| ' + t + ' |' : t) + (z.mal > 1 ? ' x' + z.mal : ''); };
 function akkordePruefen() {
-  const weg = new Set(), merkLoop = { ...S.set.loop }, semis = S.set.semis || 0, ende = () => { if (!S) return; if (lauf.playing) Ton.send('pause'); S.set.loop = merkLoop; schleife(); sichern(true); };
+  const weg = new Set(), merkLoop = { ...S.set.loop }, semis = gezeigt(), ende = () => { if (!S) return; if (lauf.playing) Ton.send('pause'); S.set.loop = merkLoop; schleife(); sichern(true); };
   // zusammenhängende Takte mit demselben fraglichen Akkord zählen als einer
   const liste = () => { const l = []; for (const x of A.takte) B.zeilen[x.n].zellen[x.k].forEach((w, j, a) => { if (!w.endsWith('?')) return; const t = x.t + (x.e - x.t) * j / a.length, e = x.t + (x.e - x.t) * (j + 1) / a.length, v = l.at(-1); if (l.some(q => q.orte.some(o => o[0] === x.n && o[1] === x.k && o[2] === j))) return; if (v && v.w === w && t - v.e < .1) { v.e = e; v.orte.push([x.n, x.k, j]); } else l.push({ t, e, w, orte: [[x.n, x.k, j]], a: x.t, b: x.e }); }); return l.filter(q => !weg.has(Math.round(q.t * 5))); };
   const setze = (q, neu) => { for (const [n, k, j] of q.orte) B.zeilen[n].zellen[k][j] = neu; const Z = S.notes.split('\n'); for (const n of new Set(q.orte.map(o => o[0]))) { const z = B.zeilen[n]; Z[z.i] = zeileText(z); for (const x of S.zeiten || []) if (x.z === z.i) x.s = Z[z.i]; } S.notes = Z.join('\n'); zeigText(); sichern(); };
